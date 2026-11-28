@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" class="ds-wood">
 <head><script>
 /* Windows：螢幕通常比較亮、網路字型筆畫比較細，字看起來淡。偵測到 Windows 就改用系統的微軟正黑體並加深文字 */
 (function(){try{var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||navigator.userAgent||'';if(/win/i.test(p))document.documentElement.classList.add('win')}catch(e){}})();
@@ -8,7 +8,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>庫存查詢</title>
-<meta name="theme-color" content="#0f6e5c">
+<meta name="theme-color" content="#3e2614">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="庫存查詢">
@@ -416,6 +416,241 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #tabs .tab small{white-space:nowrap}
 #tabs [data-v="tr"]{flex-grow:1.2}
 .nb{white-space:nowrap}
+
+/* ===== 電腦版（視窗寬 1100 以上）：上方一整條白色標題列（標題、搜尋、分頁同一排）、內容放寬、
+   類別區塊排兩欄；手機和平板不變 ===== */
+@media (min-width:1100px){
+  :root{--gut:32px}
+  body{background:linear-gradient(180deg,#eef3f1 0,var(--bg) 320px) fixed}
+  .wrap{max-width:1280px;padding-right:var(--gut)}
+  /* 標題列 */
+  .top{padding-top:18px;padding-bottom:6px;align-items:center;box-shadow:none}
+  .top h1{font-size:24px;letter-spacing:.02em;display:flex;align-items:center;gap:12px}
+  .top h1::before{content:"";width:34px;height:34px;border-radius:10px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7l9-4 9 4v10l-9 4-9-4z'/%3E%3Cpath d='M3 7l9 4 9-4M12 11v10'/%3E%3C/svg%3E") no-repeat center/20px 20px,linear-gradient(135deg,#34917c,#22614f);box-shadow:0 4px 10px -4px rgba(34,97,79,.6)}
+  .dock{grid-template-columns:minmax(300px,460px) minmax(0,1fr);align-items:center;column-gap:32px;padding-top:6px;padding-bottom:0;box-shadow:0 8px 18px -14px rgba(23,48,40,.45)}
+  .sbox input{font-size:16px;padding-left:44px;background:#f3f6f5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6b66' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center/18px 18px;transition:border-color .15s,box-shadow .15s,background-color .15s}
+  .sbox input:focus{background-color:var(--surface);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+  #tabs{justify-content:flex-end;gap:4px}
+  #tabs .tab{flex:0 0 auto;flex-direction:row;gap:8px;align-items:baseline;padding:14px 16px 12px!important;font-size:15px;border-radius:10px 10px 0 0;transition:color .15s,background .15s}
+  #tabs .tab:hover{color:var(--fg);background:color-mix(in srgb,var(--accent) 6%,transparent)}
+  #tabs .tab .tl2{display:inline;min-height:0;font-size:inherit}
+  #tabs .tab .tl2 br{display:none}
+  #tabs .tab small{font-size:12px;background:var(--bg);border-radius:999px;padding:1px 8px}
+  #tabs .tab[aria-selected="true"] small{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+  #tabs[hidden]{display:none}
+  .dock:has(#tabs[hidden]){grid-template-columns:minmax(300px,560px);padding-bottom:12px}
+  /* 篩選列 */
+  .ctl{margin-top:18px}
+  .fsel{max-width:640px}
+  /* 首頁：品牌格放大成多欄 */
+  .bgrid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:14px 12px}
+  .bt{transition:transform .12s}
+  .bt:hover{transform:translateY(-2px)}
+  .lg{--h:64px}
+  details.blk{border-radius:16px;box-shadow:0 1px 3px rgba(23,48,40,.07),0 8px 20px -12px rgba(23,48,40,.18)}
+  details.blk>summary{padding:16px 20px}
+  .blk .in{padding:0 20px 18px}
+  /* 類別區塊排兩欄（庫存、已訂貨／即將到貨、客戶寄庫／缺貨／借出都一樣） */
+  #list,#consList,#trList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
+  #list>*,#consList>*,#trList>*{grid-column:1 / -1;min-width:0}
+  #list>details.cat,#consList>details.cat,#trList>details.cat:not(.nosblk):not(.owblk){grid-column:auto}
+  #list>details.cat,#consList>details.cat,#trList>details.cat{margin-top:16px}
+  .row.g{padding:12px 0}
+  .row.g .model{font-size:16px;font-weight:700}
+  #toTop{bottom:28px}
+}
+
+/* ===== 電腦版精修：綠色品牌標題列、分頁膠囊、白卡品牌格、區塊層次 ===== */
+@media (min-width:1100px){
+  :root{--g1:#1f5c4b;--g2:#2f8a74;--card-sh:0 1px 2px rgba(23,48,40,.06),0 10px 24px -14px rgba(23,48,40,.22)}
+  body{background:radial-gradient(1200px 420px at 50% -120px,var(--tint,#dfece7) 0,transparent 70%),var(--bg) fixed}
+  /* 標題列＋搜尋＋分頁：一整條綠色漸層，固定在上方 */
+  .top,.dock{background:linear-gradient(100deg,var(--g1),var(--g2))!important;color:#fff}
+  /* 綠色標題列拉滿整個視窗寬 */
+  html{overflow-x:clip}
+  .top,.dock{margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;padding-left:max(var(--gut),calc(50vw - 50% + var(--gut)))!important;padding-right:max(var(--gut),calc(50vw - 50% + var(--gut)))!important}
+  .top{padding-top:20px;padding-bottom:4px;border-radius:0}
+  .top h1{color:#fff;font-size:25px}
+  .top h1::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7l9-4 9 4v10l-9 4-9-4z'/%3E%3Cpath d='M3 7l9 4 9-4M12 11v10'/%3E%3C/svg%3E") no-repeat center/20px 20px,rgba(255,255,255,.16)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)!important}
+  .top .status{color:rgba(255,255,255,.82);background:rgba(255,255,255,.12);border-radius:999px;padding:4px 12px;font-size:13px}
+  .dock{border-bottom:0;padding-bottom:14px;box-shadow:0 14px 30px -18px rgba(20,60,48,.7)}
+  .sbox input{background-color:#fff!important;border:0;box-shadow:0 2px 8px -2px rgba(0,0,0,.25);height:46px}
+  .sbox input:focus{box-shadow:0 0 0 3px rgba(255,255,255,.45),0 2px 8px -2px rgba(0,0,0,.25)}
+  .sbox button{color:#5d6b66}
+  #tabs{background:rgba(0,0,0,.14);border-radius:14px;padding:4px;gap:2px;justify-self:end}
+  #tabs .tab{color:rgba(255,255,255,.86);border-bottom:0!important;border-radius:10px!important;padding:9px 16px!important}
+  #tabs .tab:hover{background:rgba(255,255,255,.12);color:#fff}
+  #tabs .tab[aria-selected="true"]{background:#fff;color:var(--g1);box-shadow:0 2px 6px -2px rgba(0,0,0,.3)}
+  #tabs .tab small{background:rgba(255,255,255,.18);color:#fff}
+  #tabs .tab[aria-selected="true"] small{background:color-mix(in srgb,var(--accent) 14%,#fff);color:var(--accent)}
+  /* 狀態按鈕、下拉選單 */
+  .chips .chip{padding:7px 16px;box-shadow:0 1px 2px rgba(23,48,40,.06)}
+  .fsel select{border-radius:12px;box-shadow:0 1px 2px rgba(23,48,40,.06)}
+  /* 首頁三個大區塊：左邊色條 */
+  details.blk{box-shadow:var(--card-sh)!important;border:1px solid rgba(214,222,219,.7)}
+  body.home #list>details.blk{position:relative;overflow:hidden}
+  body.home #list>details.blk::before{content:"";position:absolute;left:0;top:0;width:5px;height:62px;background:linear-gradient(180deg,var(--g2),var(--g1));border-radius:0 4px 4px 0}
+  details.blk>summary b{font-size:18px}
+  details.blk>summary small{background:var(--bg);border-radius:999px;padding:3px 10px}
+  details.blk[open]>summary{border-bottom:1px solid rgba(214,222,219,.7);margin-bottom:6px}
+  /* 品牌格：白色小卡、滑過浮起加綠框 */
+  .bgrid{gap:16px 14px}
+  .bt{background:var(--surface);border:1px solid rgba(214,222,219,.8);border-radius:16px;padding:10px 10px 12px;box-shadow:0 1px 2px rgba(23,48,40,.05);transition:transform .14s,box-shadow .14s,border-color .14s}
+  .bt:not(.soon):hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 55%,transparent);box-shadow:0 12px 24px -14px rgba(23,48,40,.45)}
+  .bt .lg{background:#f5f7f6}
+  /* 品牌頁的大標題 */
+  .bhd{background:var(--surface);border-radius:16px;padding:14px 18px;box-shadow:var(--card-sh);border:1px solid rgba(214,222,219,.7);margin:12px 0 4px}
+  .bhd b{font-size:22px}
+  .backbtn{font-size:15px}
+  .shotbtn{box-shadow:0 1px 2px rgba(23,48,40,.08)}
+  .shotbtn:hover{background:var(--accent);color:#fff}
+  /* 類別區塊裡的商品列 */
+  details.cat>summary b{font-size:17px}
+  details.cat .row.g{border-radius:10px;padding-left:8px;padding-right:8px;margin:0 -8px;transition:background .12s}
+  details.cat .row.g:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+  .row.g .qty b{font-size:24px}
+  .gob{transition:background .12s,color .12s}
+  .gob:hover{background:var(--accent);color:#fff}
+  .foot{margin-top:40px;padding:16px;border-top:1px solid rgba(214,222,219,.8)}
+}
+
+/* ===== 電腦版樣版（標題列顏色＋重點色），html 加 th-名稱 就換；沒有加＝森林綠 ===== */
+@media (min-width:1100px){
+  html.th-navy{--g1:#1d3768;--g2:#2f62b0;--accent:#2f5fa8;--tint:#dde6f3}
+  html.th-wood{--g1:#4e3019;--g2:#946033;--accent:#8a5a2b;--tint:#efe5da}
+  html.th-wine{--g1:#5a1c2b;--g2:#9b3449;--accent:#93324a;--tint:#f2e0e4}
+  html.th-graphite{--g1:#1c2124;--g2:#3d454a;--accent:#8a6a22;--tint:#e6e6e2}
+  html.th-violet{--g1:#35265f;--g2:#6a4bb8;--accent:#5f45a8;--tint:#e7e2f3}
+  html.th-teal{--g1:#0d4d57;--g2:#1f8a96;--accent:#18798a;--tint:#dcecee}
+}
+
+/* ===== 電腦版版型（html 加 ds-名稱；沒加＝經典漸層）。只影響視窗寬 1100 以上 ===== */
+@media (min-width:1100px){
+  :root{--serif:"Noto Serif TC","Songti TC","PMingLiU",serif}
+  /* --- 極簡白：白色標題列、細線、沒有陰影 --- */
+  html.ds-minimal body{background:#fafbfa}
+  html.ds-minimal .top,html.ds-minimal .dock{background:#fff!important;color:var(--fg)}
+  html.ds-minimal .top h1{color:var(--fg)}
+  html.ds-minimal .top h1::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7l9-4 9 4v10l-9 4-9-4z'/%3E%3Cpath d='M3 7l9 4 9-4M12 11v10'/%3E%3C/svg%3E") no-repeat center/20px 20px,linear-gradient(135deg,var(--g2),var(--g1))!important;box-shadow:none!important}
+  html.ds-minimal .top .status{color:var(--muted);background:var(--bg)}
+  html.ds-minimal .dock{box-shadow:none;border-bottom:1px solid var(--line)!important;padding-bottom:0}
+  html.ds-minimal .sbox input{background-color:#f3f5f4!important;box-shadow:none}
+  html.ds-minimal #tabs{background:none;padding:0;border-radius:0}
+  html.ds-minimal #tabs .tab{color:var(--muted);border-radius:0!important;border-bottom:3px solid transparent!important;padding:14px 16px 11px!important}
+  html.ds-minimal #tabs .tab:hover{background:none;color:var(--fg)}
+  html.ds-minimal #tabs .tab[aria-selected="true"]{background:none;box-shadow:none;color:var(--accent);border-bottom-color:var(--accent)!important}
+  html.ds-minimal #tabs .tab small{background:var(--bg);color:var(--muted)}
+  html.ds-minimal details.blk,html.ds-minimal .bhd{box-shadow:none!important;border:1px solid var(--line)}
+  html.ds-minimal body.home #list>details.blk::before{display:none}
+  html.ds-minimal .bt{box-shadow:none}
+  /* --- 霧面玻璃：彩色光暈背景、半透明卡片 --- */
+  html.ds-glass body{background:radial-gradient(700px 500px at 8% 12%,color-mix(in srgb,var(--g2) 30%,transparent),transparent 70%),radial-gradient(600px 500px at 92% 30%,color-mix(in srgb,#f3b4d8 55%,transparent),transparent 70%),radial-gradient(700px 600px at 50% 100%,color-mix(in srgb,#9fd3f0 50%,transparent),transparent 70%),#f1f4f6 fixed}
+  html.ds-glass .top,html.ds-glass .dock{background:color-mix(in srgb,var(--g1) 72%,transparent)!important;-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5)}
+  html.ds-glass details.blk,html.ds-glass .bhd{background:rgba(255,255,255,.66);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.75)}
+  html.ds-glass .bt{background:rgba(255,255,255,.7);border-color:rgba(255,255,255,.85)}
+  html.ds-glass .bt .lg{background:rgba(255,255,255,.85)}
+  /* --- 原木樂器行：木紋標題列、米色紙張底、標題用明體 --- */
+  html.ds-wood{--g1:#3e2614;--g2:#7a4a24;--accent:#8a5a2b;--tint:#efe2d0}
+  html.ds-wood body{background:repeating-linear-gradient(0deg,rgba(120,80,40,.025) 0 1px,transparent 1px 4px),#f6efe4 fixed}
+  html.ds-wood .top,html.ds-wood .dock{background:repeating-linear-gradient(96deg,rgba(255,255,255,.035) 0 2px,transparent 2px 7px,rgba(0,0,0,.04) 7px 8px,transparent 8px 15px),linear-gradient(100deg,#3e2614,#6b4020 55%,#8a5a2e)!important}
+  html.ds-wood .top h1,html.ds-wood details.blk>summary b,html.ds-wood .bhd b{font-family:var(--serif);font-weight:900;letter-spacing:.04em}
+  html.ds-wood details.blk,html.ds-wood .bhd{background:#fffaf2;border-color:#e7d6bf}
+  html.ds-wood .bt{background:#fffaf2;border-color:#ead9c2}
+  html.ds-wood .bt .lg{background:#fff}
+  html.ds-wood #tabs .tab[aria-selected="true"]{background:#fff4e2;color:#4a2c15}
+  html.ds-wood .dock{box-shadow:0 14px 30px -18px rgba(60,35,15,.8)}
+  /* --- 黑金質感：黑色標題列、金色細線、明體標題 --- */
+  html.ds-gold{--g1:#121517;--g2:#2b3034;--accent:#8a6a22;--tint:#e9e6dd;--gold:#c9a24a}
+  html.ds-gold body{background:#f4f2ec}
+  html.ds-gold .top,html.ds-gold .dock{background:linear-gradient(100deg,#0f1214,#262b2f)!important}
+  html.ds-gold .dock{border-bottom:2px solid var(--gold)!important}
+  html.ds-gold .top h1{font-family:var(--serif);letter-spacing:.12em;color:#f3e6c4}
+  html.ds-gold .top h1::before{box-shadow:inset 0 0 0 1px var(--gold)!important;background-color:rgba(201,162,74,.15)!important}
+  html.ds-gold .top .status{color:#d9c79b;background:rgba(201,162,74,.12)}
+  html.ds-gold #tabs{background:none;padding:0}
+  html.ds-gold #tabs .tab{border-radius:0!important;border-bottom:2px solid transparent!important;color:#cfc7b4}
+  html.ds-gold #tabs .tab:hover{background:none;color:#fff}
+  html.ds-gold #tabs .tab[aria-selected="true"]{background:none;box-shadow:none;color:var(--gold);border-bottom-color:var(--gold)!important}
+  html.ds-gold #tabs .tab small{background:rgba(201,162,74,.16);color:#e8d7a8}
+  html.ds-gold #tabs .tab[aria-selected="true"] small{background:var(--gold);color:#121517}
+  html.ds-gold details.blk,html.ds-gold .bhd{border-top:3px solid var(--gold)}
+  html.ds-gold details.blk>summary b,html.ds-gold .bhd b{font-family:var(--serif);letter-spacing:.05em}
+  html.ds-gold body.home #list>details.blk::before{display:none}
+  html.ds-gold .bt:not(.soon):hover{border-color:var(--gold)}
+  /* --- 活潑撞色：紫粉橘漸層、大圓角 --- */
+  html.ds-pop{--g1:#5b34c9;--g2:#ff5f8a;--accent:#5f3bcf;--tint:#efe5ff}
+  html.ds-pop body{background:radial-gradient(500px 400px at 5% 30%,rgba(255,179,71,.18),transparent 70%),radial-gradient(500px 400px at 95% 60%,rgba(255,95,138,.14),transparent 70%),#faf8ff fixed}
+  html.ds-pop .top,html.ds-pop .dock{background:linear-gradient(100deg,#5b34c9,#c03fb0 55%,#ff7a59)!important}
+  html.ds-pop details.blk,html.ds-pop .bhd{border-radius:24px}
+  html.ds-pop .bt{border-radius:22px}
+  html.ds-pop .bt .lg{border-radius:16px}
+  html.ds-pop .bt:not(.soon):hover{transform:translateY(-4px) rotate(-1deg)}
+  html.ds-pop body.home #list>details.blk::before{background:linear-gradient(180deg,#ff7a59,#c03fb0,#5b34c9)}
+  html.ds-pop #tabs{border-radius:999px}
+  html.ds-pop #tabs .tab{border-radius:999px!important}
+  /* --- 雜誌風：白底、粗黑框、方角、硬陰影 --- */
+  html.ds-mag body{background:#f6f4ef}
+  html.ds-mag .top,html.ds-mag .dock{background:#fff!important;color:#111}
+  html.ds-mag .top h1{color:#111;font-size:32px;font-weight:900;letter-spacing:-.01em}
+  html.ds-mag .top h1::before{border-radius:0;background-color:#111!important;box-shadow:none!important}
+  html.ds-mag .top .status{color:#111;background:none;border:1.5px solid #111;border-radius:0}
+  html.ds-mag .dock{border-bottom:3px solid #111!important;box-shadow:none}
+  html.ds-mag .sbox input{border:2px solid #111!important;border-radius:0;box-shadow:none;background-color:#fff!important}
+  html.ds-mag #tabs{background:none;padding:0;border-radius:0;gap:0}
+  html.ds-mag #tabs .tab{color:#111;border-radius:0!important;border:2px solid transparent!important}
+  html.ds-mag #tabs .tab:hover{background:#f0eee8}
+  html.ds-mag #tabs .tab[aria-selected="true"]{background:#111;color:#fff;box-shadow:none}
+  html.ds-mag #tabs .tab small{background:none;color:inherit;border:1px solid currentColor;border-radius:0}
+  html.ds-mag details.blk,html.ds-mag .bhd{border-radius:0;border:2px solid #111;box-shadow:5px 5px 0 #111!important}
+  html.ds-mag body.home #list>details.blk::before{display:none}
+  html.ds-mag details.blk>summary small{border-radius:0}
+  html.ds-mag .bt{border-radius:0;border:2px solid #111;box-shadow:none}
+  html.ds-mag .bt .lg{border-radius:0}
+  html.ds-mag .bt:not(.soon):hover{transform:translate(-3px,-3px);box-shadow:4px 4px 0 var(--accent);border-color:#111}
+  html.ds-mag .chips .chip,html.ds-mag .fsel select,html.ds-mag .shotbtn,html.ds-mag .gob{border-radius:0}
+}
+
+/* 電腦版分頁列：每個分頁一樣高、最小寬度一致，外框看得清楚；原木風的選中樣式改成米色木片 */
+@media (min-width:1100px){
+  #tabs .tab{min-height:40px;min-width:76px;justify-content:center;align-items:center!important}
+  /* 分頁用自己需要的寬度，搜尋框吃剩下的空間，兩邊不會互相擠壓 */
+  .dock{grid-template-columns:minmax(240px,460px) auto!important;justify-content:space-between;column-gap:28px}
+  #tabs{justify-content:flex-start!important;width:max-content;max-width:100%}
+  html.ds-wood #tabs{background:rgba(30,16,6,.28);box-shadow:inset 0 1px 2px rgba(0,0,0,.35),0 1px 0 rgba(255,236,205,.12);border:1px solid rgba(255,236,205,.16);padding:5px;gap:4px;border-radius:14px}
+  html.ds-wood #tabs .tab{color:#f1e2cb}
+  html.ds-wood #tabs .tab:hover{background:rgba(255,236,205,.10);color:#fff}
+  html.ds-wood #tabs .tab[aria-selected="true"]{background:linear-gradient(180deg,#fbf1df,#f1dfc0);color:#3e2614;font-weight:800;box-shadow:0 2px 6px -1px rgba(0,0,0,.45),inset 0 -2px 0 rgba(138,90,43,.35)}
+  html.ds-wood #tabs .tab small{background:rgba(255,236,205,.16);color:#f6e8d2}
+  html.ds-wood #tabs .tab[aria-selected="true"] small{background:#8a5a2b;color:#fff}
+}
+
+/* 視窗介於 1100～1279：搜尋框一排、分頁移到下一排，兩個都不會被擠小 */
+@media (min-width:1100px) and (max-width:1279px){
+  .dock{grid-template-columns:minmax(0,1fr)!important;row-gap:10px}
+  .sbox{max-width:560px}
+  #tabs{justify-self:start}
+}
+
+/* ===== 原木樂器行（手機、平板也套用）：木紋標題列、米色紙張底、明體標題、咖啡色重點色 ===== */
+html.ds-wood{--accent:#8a5a2b;--tint:#efe2d0;--tile:#f3e8d8;--serif:"Noto Serif TC","Songti TC","PMingLiU",serif}
+@media (max-width:1099px){
+  html.ds-wood body{background:repeating-linear-gradient(0deg,rgba(120,80,40,.025) 0 1px,transparent 1px 4px),#f6efe4}
+  html.ds-wood .top,html.ds-wood .dock{background:repeating-linear-gradient(96deg,rgba(255,255,255,.035) 0 2px,transparent 2px 7px,rgba(0,0,0,.04) 7px 8px,transparent 8px 15px),linear-gradient(100deg,#3e2614,#6b4020 55%,#8a5a2e)!important;color:#fff}
+  html.ds-wood .top h1{color:#fff;font-family:var(--serif);font-weight:900;letter-spacing:.06em}
+  html.ds-wood .top .status{color:rgba(255,240,220,.82)}
+  html.ds-wood .dock{border-bottom:0;box-shadow:0 8px 16px -10px rgba(60,35,15,.75)}
+  html.ds-wood .sbox input{background:#fff;border-color:transparent;box-shadow:0 1px 4px -1px rgba(0,0,0,.3)}
+  html.ds-wood .sbox input:focus{border-color:#e8c48a}
+  html.ds-wood #tabs .tab{color:#e6d3b6}
+  html.ds-wood #tabs .tab[aria-selected="true"]{color:#fff;border-bottom-color:#e8c48a}
+  html.ds-wood #tabs .tab small{color:inherit;opacity:.9}
+  html.ds-wood details.blk,html.ds-wood .bhd{background:#fffaf2;border:1px solid #e7d6bf;box-shadow:0 1px 3px rgba(80,50,20,.08)}
+  html.ds-wood details.blk>summary b,html.ds-wood .bhd b{font-family:var(--serif);font-weight:900;letter-spacing:.03em}
+  html.ds-wood .bt .lg{background:#fff;box-shadow:inset 0 0 0 1px #ead9c2}
+  html.ds-wood .cpick{background:#fffaf2;border-color:#e2cfb3}
+  html.ds-wood .bhd{padding:10px 12px;border-radius:14px}
+  html.ds-wood .bhd .lg{background:#fff;box-shadow:inset 0 0 0 1px #ead9c2}
+}
 </style>
 </head>
 <body>
@@ -498,7 +733,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-11-27.1';
+const PAGE_VER='2026-11-28.1';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
