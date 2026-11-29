@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant" class="ds-wood">
+<html lang="zh-Hant" class="ds-wood mk-1 lay-a">
 <head><script>
 /* Windows：螢幕通常比較亮、網路字型筆畫比較細，字看起來淡。偵測到 Windows 就改用系統的微軟正黑體並加深文字 */
 (function(){try{var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||navigator.userAgent||'';if(/win/i.test(p))document.documentElement.classList.add('win')}catch(e){}})();
@@ -450,7 +450,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   details.blk{border-radius:16px;box-shadow:0 1px 3px rgba(23,48,40,.07),0 8px 20px -12px rgba(23,48,40,.18)}
   details.blk>summary{padding:16px 20px}
   .blk .in{padding:0 20px 18px}
-  /* 類別區塊排兩欄（庫存、已訂貨／即將到貨、客戶寄庫／缺貨／借出都一樣） */
+  /* 類別區塊排兩欄（庫存、已訂貨・即將到貨、客戶寄庫／缺貨／借出都一樣） */
   #list,#consList,#trList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
   #list>*,#consList>*,#trList>*{grid-column:1 / -1;min-width:0}
   #list>details.cat,#consList>details.cat,#trList>details.cat:not(.nosblk):not(.owblk){grid-column:auto}
@@ -651,6 +651,44 @@ html.ds-wood{--accent:#8a5a2b;--tint:#efe2d0;--tile:#f3e8d8;--serif:"Noto Serif 
   html.ds-wood .bhd{padding:10px 12px;border-radius:14px}
   html.ds-wood .bhd .lg{background:#fff;box-shadow:inset 0 0 0 1px #ead9c2}
 }
+
+/* ===== 公司 Logo（MonKustom）：html 加 mk-1～mk-4 選一種放法；沒加就不顯示 ===== */
+.mklogo,.mkhero,.mkfoot{display:none}
+.mklogo{width:auto;max-width:100%}
+/* 1 招牌型：標題列直接放 Logo，「庫存查詢」變成旁邊的小標籤 */
+html.mk-1 .top h1,html.mk-4 .top h1{display:flex;align-items:center;gap:12px;min-width:0}
+html.mk-1 .top h1::before,html.mk-4 .top h1::before,html.mk-2 .top h1::before{display:none!important}
+html.mk-1 .mklogo,html.mk-4 .mklogo{display:block;height:30px}
+html.mk-1 .mkt,html.mk-4 .mkt{font-size:13px;font-weight:800;letter-spacing:.08em;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);white-space:nowrap;font-family:var(--sans)}
+/* 2 標題＋頁尾：標題左邊小 Logo 加分隔線，頁面最下面放一個咖啡色大 Logo */
+html.mk-2 .top h1{display:flex;align-items:center;gap:12px}
+html.mk-2 .mklogo{display:block;height:20px;padding-right:12px;border-right:1px solid rgba(255,255,255,.35)}
+html.mk-2 .mkfoot,html.mk-3 .mkfoot{display:block;width:min(260px,70%);aspect-ratio:1000/299;margin:36px auto 0;background:#6b4020;-webkit-mask:url(mk-logo.png) center/contain no-repeat;mask:url(mk-logo.png) center/contain no-repeat;opacity:.85}
+/* 3 首頁大招牌：首頁最上面一條木紋橫幅，中間放大 Logo（點進品牌、搜尋時不出現） */
+html.mk-3 body.home .mkhero{display:grid;place-items:center;margin:14px 0 4px;padding:26px 20px;border-radius:18px;
+  background:repeating-linear-gradient(96deg,rgba(255,255,255,.035) 0 2px,transparent 2px 7px,rgba(0,0,0,.05) 7px 8px,transparent 8px 15px),linear-gradient(100deg,#3e2614,#6b4020 55%,#8a5a2e);box-shadow:0 10px 24px -14px rgba(60,35,15,.7)}
+html.mk-3 .mkhero img{width:min(520px,86%);height:auto;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+/* 4 招牌＋浮水印：標題列放 Logo，頁面背景淡淡的大 Logo */
+html.mk-4 body::after{content:"";position:fixed;right:-4vw;bottom:6vh;width:min(70vw,900px);aspect-ratio:1000/299;background:#6b4020;opacity:.06;-webkit-mask:url(mk-logo.png) center/contain no-repeat;mask:url(mk-logo.png) center/contain no-repeat;pointer-events:none;z-index:0}
+html.mk-4 .wrap{position:relative;z-index:1}
+@media (max-width:420px){html.mk-1 .mklogo,html.mk-4 .mklogo{height:24px}html.mk-2 .mklogo{height:16px}}
+@media (min-width:1100px){html.mk-1 .mklogo,html.mk-4 .mklogo{height:38px}html.mk-2 .mklogo{height:24px}}
+
+/* 「已訂貨・即將到貨」分頁：手機兩行時不顯示中間的點，電腦一行時才顯示 */
+.tsep{font-style:normal;display:none}
+@media (min-width:1100px){.tsep{display:inline}}
+/* ===== 電腦版展開後排列（html 加 lay-a／lay-b；沒加＝原本兩欄） =====
+   A 整齊單欄：每個類別一整排，類別裡的商品分兩欄，展開多少都不會左右高低不齊
+   B 瀑布流：兩欄自動往上補空位，不會留大片空白 */
+@media (min-width:1100px){
+  html.lay-a #list>details.cat,html.lay-a #consList>details.cat,html.lay-a #trList>details.cat{grid-column:1 / -1!important}
+  html.lay-a details.cat>.in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px;align-items:start}
+  html.lay-a details.cat>.in>:not(.row){grid-column:1 / -1}
+  html.lay-a details.cat>.in>.row.g{margin:0!important;padding-left:8px;padding-right:8px}
+  html.lay-b #list,html.lay-b #consList,html.lay-b #trList{display:block!important;columns:2;column-gap:20px}
+  html.lay-b #list>*,html.lay-b #consList>*,html.lay-b #trList>*{column-span:all}
+  html.lay-b #list>details.cat,html.lay-b #consList>details.cat,html.lay-b #trList>details.cat:not(.nosblk):not(.owblk){column-span:none;display:inline-block;width:100%;break-inside:avoid;-webkit-column-break-inside:avoid;margin:0 0 16px!important;vertical-align:top}
+}
 </style>
 </head>
 <body>
@@ -666,7 +704,7 @@ html.ds-wood{--accent:#8a5a2b;--tint:#efe2d0;--tile:#f3e8d8;--serif:"Noto Serif 
 })();
 </script>
 <div class="wrap">
-  <div class="top"><h1>庫存查詢</h1><span class="status" id="status">讀取中…</span></div>
+  <div class="top"><h1><img class="mklogo" src="mk-logo.png" alt="MonKustom Enterprise Co." width="1000" height="299"><span class="mkt">庫存查詢</span></h1><span class="status" id="status">讀取中…</span></div>
   <div class="dock">
     <div class="sbox">
       <input id="q" type="search" placeholder="輸入型號、品牌、類別或客戶" autocomplete="off" enterkeyhint="search" aria-label="搜尋">
@@ -674,7 +712,7 @@ html.ds-wood{--accent:#8a5a2b;--tint:#efe2d0;--tile:#f3e8d8;--serif:"Noto Serif 
     </div>
     <div class="tabs" role="tablist" id="tabs" hidden>
       <button type="button" class="tab" role="tab" data-v="stock" aria-selected="true"><span class="tl2">庫存</span><small id="tabStockN"></small></button>
-      <button type="button" class="tab" role="tab" data-v="tr" aria-selected="false"><span class="tl2">已訂貨／<br>即將到貨</span><small id="tabTrN"></small></button>
+      <button type="button" class="tab" role="tab" data-v="tr" aria-selected="false"><span class="tl2">已訂貨<i class="tsep">・</i><br>即將到貨</span><small id="tabTrN"></small></button>
       <button type="button" class="tab" role="tab" data-v="cons" aria-selected="false"><span class="tl2">客戶<br>寄庫</span><small id="tabConsN"></small></button>
       <button type="button" class="tab" role="tab" data-v="owe" aria-selected="false"><span class="tl2">客戶<br>缺貨</span><small id="tabOweN"></small></button>
       <button type="button" class="tab" role="tab" data-v="loan" aria-selected="false"><span class="tl2" id="tabLoanLb">客戶<br>借出</span><small id="tabLoanN"></small></button>
@@ -692,13 +730,14 @@ html.ds-wood{--accent:#8a5a2b;--tint:#efe2d0;--tile:#f3e8d8;--serif:"Noto Serif 
     <div class="fsel" id="cfsel"><select id="selRep" aria-label="業務"><option value="">全部業務</option></select><select id="selCust" aria-label="客戶"><option value="">全部客戶</option></select></div>
     <div class="onlyitem" id="onlyItem" hidden><span id="onlyItemText"></span><button type="button" id="onlyItemClear">✕ 取消標示</button></div>
   </div>
+  <div class="mkhero" aria-hidden="true"><img src="mk-logo.png" alt="" width="1000" height="299"></div>
   <div class="list" id="list"><div class="empty">讀取中…</div></div>
   <div class="list" id="consList" hidden></div>
   <div class="ctl" id="trCtl" hidden>
     <div class="fsel" id="trfsel"><select id="selTrB" aria-label="品牌"><option value="">全部品牌</option></select><select id="selTrT" aria-label="類別"><option value="">全部類別</option></select></div>
   </div>
   <div class="list" id="trList" hidden></div>
-  <p class="foot">這是唯讀頁面，只能查看庫存、已訂貨／即將到貨、客戶寄庫、客戶缺貨與借出數量。數字由管理者更新。</p>
+  <span class="mkfoot" aria-hidden="true"></span><p class="foot">這是唯讀頁面，只能查看庫存、已訂貨・即將到貨、客戶寄庫、客戶缺貨與借出數量。數字由管理者更新。</p>
 </div>
 <script>
 /* ========== 唯讀公開頁 ==========
@@ -733,7 +772,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-11-28.1';
+const PAGE_VER='2026-11-29.1';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
@@ -927,9 +966,9 @@ function homeHtml(items){
   const tr=trItems();
   if(tr.length){
     const tk=i=>teOK(i.te)?i.te:'9999',s=[...tr].sort((a,b)=>tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0);
-    h+=`<details class="blk" data-ok="h:tr"${isOpen('h:tr',false)?' open':''}><summary><b>🚚 已訂貨／即將到貨</b><small>${trHead(tr)}</small></summary><div class="in">`+
+    h+=`<details class="blk" data-ok="h:tr"${isOpen('h:tr',false)?' open':''}><summary><b>🚚 已訂貨・即將到貨</b><small>${trHead(tr)}</small></summary><div class="in">`+
       s.slice(0,4).flatMap(i=>trMiniRows(i).map(m=>`<div class="mini${m.nos?' nos':''}"><span class="nm">${esc(nameOf(i))}</span><span class="sub">${esc(bKey(i))} · ${m.sub}</span><span class="q"><b>${fmt(m.q)}</b><small>${m.lb}</small></span></div>`)).join('')+
-      `<button type="button" class="allbtn2" data-view="tr">看全部已訂貨／即將到貨 ›</button></div></details>`;
+      `<button type="button" class="allbtn2" data-view="tr">看全部已訂貨・即將到貨 ›</button></div></details>`;
   }
   const eb=((data&&Array.isArray(data.eb))?data.eb:[]).filter(b=>b&&!m[b]);
   h+=`<details class="blk" data-ok="h:brand"${isOpen('h:brand',false)?' open':''}><summary><b>品牌</b><small>${fmt(bs.length+eb.length)} 個品牌</small></summary><div class="in"><div class="bgrid">`+
@@ -951,7 +990,7 @@ function crossHtml(T){
   const items=(data&&data.items)||[];let h='';
   const tr=trItems().filter(i=>itemHit(i,T));
   if(tr.length){const tk=i=>teOK(i.te)?i.te:'9999',ss=[...tr].sort((a,b)=>tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0);
-    h+=`<div class="xsec tr"><div class="xh"><b>🚚 已訂貨／即將到貨</b><small>${trHead(tr)}</small></div>`+
+    h+=`<div class="xsec tr"><div class="xh"><b>🚚 已訂貨・即將到貨</b><small>${trHead(tr)}</small></div>`+
       (()=>{const k='xs:tr',op=!!OPEN[k],sh=op?ss:ss.slice(0,6);return sh.flatMap(i=>trMiniRows(i,true).map(m=>`<div class="mini${m.nos?' nos':''}"><span class="nm">${hl(nameOf(i),T)}</span><span class="sub">${esc(bKey(i))} · ${m.sub} · 現貨 ${fmt(+i.qty||0)}</span><span class="q"><b>${fmt(m.q)}</b><small>${m.lb}</small></span></div>`)).join('')+
       (ss.length>6?`<button type="button" class="xall" data-xk="${k}">${op?'收起 ▴':`展開全部 ${fmt(ss.length)} 項 ▾`}</button>`:'')})()+'</div>'}
   for(const [v,cls,title] of [['cons','cons','客戶寄庫'],['owe','owe','客戶缺貨'],['loan','loan','借出']]){
@@ -1132,14 +1171,14 @@ function renderTr(){
   const sumQ=arr=>arr.reduce((a,i)=>a+(+i.tq||0),0);
   let anyOpT=false;
   const tool=owAny?`${noTr.length?`<button type="button" class="nojump" data-owjump><b>⚠ 另有 ${fmt(noTr.length)} 項要補貨，目前沒有到貨消息</b><span>這些不在即將到貨清單裡，還沒有訂貨紀錄 · 點這裡查看 ↓</span></button>`:''}`:'';
-  if(!s.length&&!noTr.length){box.innerHTML=tool+`<div class="empty">${trItems().length?'沒有符合條件的已訂貨／即將到貨商品':'目前沒有已訂貨或即將到貨的商品'}</div>`;return}
+  if(!s.length&&!noTr.length){box.innerHTML=tool+`<div class="empty">${trItems().length?'沒有符合條件的已訂貨・即將到貨商品':'目前沒有已訂貨或即將到貨的商品'}</div>`;return}
   const owS=s.filter(i=>owN(i)).length;
   // 分兩區：已出貨（或沒標示）的放「即將到貨」；廠商還沒出貨的另外一區，同一項部分出貨就兩區各放各的件數
   const twOf=i=>Math.min(+i.tw||0,+i.tq||0),goQ=i=>(+i.tq||0)-twOf(i);
   const sA=s.filter(i=>goQ(i)>0),sB=s.filter(i=>twOf(i)>0);
   const sumA=arr=>arr.reduce((a,i)=>a+goQ(i),0),sumB=arr=>arr.reduce((a,i)=>a+twOf(i),0);
   const nosCard=sB.length?`<button type="button" class="nosjump" data-nosjump><b>📋 ${fmt(sB.length)} 項已訂貨，廠商還沒出貨</b><span>已經下單、還在等廠商出貨，到貨時間還不確定 · 點這裡查看 ↓</span></button>`:'';
-  let html=(s.length?`<p class="trsum">已訂貨／即將到貨共 ${fmt(s.length)} 項：<span class="tsa">即將到貨 ${fmt(sA.length)} 項 ${fmt(sumA(sA))} 件</span>${sB.length?`・<span class="tsb">廠商還沒出貨 ${fmt(sB.length)} 項 ${fmt(sumB(sB))} 件</span>`:''}${owS?`<span style="color:var(--owe)">，其中 ${fmt(owS)} 項要補缺貨或超賣</span>`:''}</p>`:'')+tool.replace('<button type="button" class="nojump"',nosCard+'<button type="button" class="nojump"')+(tool.includes('nojump')?'':nosCard)+'<!--TFOLD-->';
+  let html=(s.length?`<p class="trsum">已訂貨・即將到貨共 ${fmt(s.length)} 項：<span class="tsa">即將到貨 ${fmt(sA.length)} 項 ${fmt(sumA(sA))} 件</span>${sB.length?`・<span class="tsb">廠商還沒出貨 ${fmt(sB.length)} 項 ${fmt(sumB(sB))} 件</span>`:''}${owS?`<span style="color:var(--owe)">，其中 ${fmt(owS)} 項要補缺貨或超賣</span>`:''}</p>`:'')+tool.replace('<button type="button" class="nojump"',nosCard+'<button type="button" class="nojump"')+(tool.includes('nojump')?'':nosCard)+'<!--TFOLD-->';
   for(const b of [...new Set(sA.map(bKey))]){
     const g=sA.filter(x=>bKey(x)===b),key='t:'+b;let inner='',lt=null;
     for(const i of g){
