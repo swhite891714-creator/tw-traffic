@@ -4,220 +4,106 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1f5f4a">
-<title>每日廚餘計算</title>
+<title>廚餘天數計算</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-/* VOICE：一個輸入、一個答案，越簡單越好
-   IDEA：收據一樣的計算單：填今天桌數，立刻出桶數和噸數
-   PICTURE：大大的結果數字
+/* VOICE：只有兩個數字要填，答案最大
+   IDEA：計算機：填天數 → 總桶數、總噸數
+   PICTURE：底下大大的合計
    COLOUR and TYPE：深綠主色、橘色標假日；Noto Sans TC
-   LAYOUT：電腦版左右兩欄（輸入｜記錄），手機版上下排 */
+   LAYOUT：一張置中的卡片，電腦和手機都一樣好用 */
 :root{color-scheme:light dark;
 --bg:light-dark(#f2f5f1,#0e1411);--card:light-dark(#fff,#17201b);--ink:light-dark(#15221b,#e4ede7);--mute:light-dark(#5f6d65,#98a79e);
---line:light-dark(#dde4dd,#29342e);--g:light-dark(#1f5f4a,#5fbf98);--g2:light-dark(#e5f0ea,#1b3128);--o:light-dark(#c8702a,#f0a060);
---o2:light-dark(#fcefe2,#382819);--on:light-dark(#fff,#0e1411);--red:light-dark(#b3261e,#f28b82)}
+--line:light-dark(#dde4dd,#29342e);--g:light-dark(#1f5f4a,#5fbf98);--g2:light-dark(#e5f0ea,#1b3128);--o:light-dark(#c8702a,#f0a060);--o2:light-dark(#fcefe2,#382819);--on:light-dark(#fff,#0e1411)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
-button,input,select{font:inherit;color:inherit}
-header{background:var(--g);color:var(--on);padding:20px max(4vw,16px)}
-header .in{max-width:1100px;margin:0 auto}
-h1{margin:0;font-size:clamp(24px,3.4vw,34px);font-weight:900;line-height:1.15}
-header p{margin:2px 0 0;opacity:.85;font-size:14px}
-.wrap{max-width:1100px;margin:0 auto;padding:18px max(4vw,14px) 48px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:18px;align-items:start}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 1px 2px rgb(0 0 0/.04),0 4px 14px rgb(0 0 0/.05)}
-.card+.card{margin-top:16px}
-h2{font-size:18px;margin:0 0 12px}
-label.l{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
-input,select{width:100%;min-height:48px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px}
-input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--o);outline-offset:2px}
-.big{font-size:40px;font-weight:900;text-align:center;height:72px;color:var(--g)}
-.f{margin-bottom:14px}
-.res{border-radius:16px;background:var(--g2);padding:16px;text-align:center;margin:4px 0 14px}
-.res.we{background:var(--o2)}
-.res .n{font-size:64px;font-weight:900;color:var(--g);line-height:1}
-.res.we .n{color:var(--o)}
-.res .n small{font-size:22px;margin-left:4px}
-.res .u{display:flex;justify-content:center;gap:16px;margin-top:8px;font-size:17px;font-weight:700}
-.res .why{font-size:13px;color:var(--mute);margin-top:6px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;white-space:nowrap}
-.btn.pri{background:var(--g);border-color:var(--g);color:var(--on);font-weight:700;width:100%;min-height:54px;font-size:18px}
-.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
-.pill{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;background:var(--g2);color:var(--g);font-weight:500}
-.pill.we{background:var(--o2);color:var(--o)}
-.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
-.sum div{background:var(--g2);border-radius:14px;padding:10px 12px}
-.sum div.we{background:var(--o2)}
-.sum span{display:block;font-size:12px;color:var(--mute)}
-.sum b{font-size:24px;font-weight:900;color:var(--g);white-space:nowrap}
-.sum div.we b{color:var(--o)}
-.sum i{display:block;font-style:normal;font-size:12px}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th{font-size:13px;color:var(--mute);font-weight:500}
-th:first-child,td:first-child{text-align:left}
-tr.we td:first-child{color:var(--o);font-weight:700}
-td b{font-size:17px}
-.x{border:0;background:none;color:var(--mute);cursor:pointer;min-width:36px;min-height:36px;border-radius:8px}
-.x:hover{color:var(--red);background:var(--o2)}
-.empty{color:var(--mute);text-align:center;padding:24px 8px}
-details summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between}
-details summary::after{content:"＋";color:var(--mute)}details[open] summary::after{content:"－"}
-.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
-.tiers span{font-size:12px;color:var(--mute)}
-.hint{font-size:13px;color:var(--mute);margin-top:8px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.top h2{margin:0}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
-.toast.on{opacity:1}
-@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:480px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.res .n{font-size:56px}th,td{padding:9px 4px;font-size:14px}}
-@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:clamp(16px,5vw,48px) 14px}
+main{width:100%;max-width:560px}
+h1{margin:0 0 4px;font-size:clamp(26px,5vw,34px);font-weight:900;color:var(--g)}
+.sub{color:var(--mute);font-size:14px;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 1px 2px rgb(0 0 0/.04),0 6px 20px rgb(0 0 0/.06)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.box{border-radius:16px;padding:14px;background:var(--g2)}
+.box.we{background:var(--o2)}
+.box h2{margin:0 0 10px;font-size:17px;color:var(--g)}
+.box.we h2{color:var(--o)}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
+input{width:100%;min-height:52px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:24px;font-weight:900;text-align:center;color:inherit}
+input.sm{font-size:18px;min-height:46px}
+input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.line{text-align:center;font-size:13px;color:var(--mute);margin-top:8px}
+.line b{color:var(--ink)}
+.total{margin-top:16px;border-radius:18px;background:var(--g);color:var(--on);padding:18px;text-align:center}
+.total span{font-size:14px;opacity:.85}
+.total .n{font-size:clamp(52px,14vw,72px);font-weight:900;line-height:1.05}
+.total .n small{font-size:24px;margin-left:4px}
+.total .u{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;font-size:18px;font-weight:700;margin-top:4px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
+.note{font-size:13px;color:var(--mute);margin-top:12px;line-height:1.7}
+@media(max-width:400px){.grid{gap:10px}.box{padding:12px}}
 </style>
 </head>
 <body>
-<header><div class="in"><h1>每日廚餘計算</h1><p>填當天桌數，馬上算出幾桶、幾公升、幾噸（沒滿一桶以一桶計）</p></div></header>
-
-<div class="wrap">
-  <!-- ===== 左邊：今天的數據 ===== -->
-  <div>
-    <form class="card" id="calc" novalidate>
-      <div class="top"><h2>今天的數據</h2><span class="pill" id="day"></span></div>
-      <div class="f"><label class="l" for="date">日期</label><input id="date" type="date"></div>
-      <div class="f"><label class="l" for="tables">當天桌數</label><input id="tables" class="big" type="number" min="0" inputmode="numeric" placeholder="0"></div>
-      <div class="res" id="res"></div>
-      <button class="btn pri" id="add">加入記錄</button>
-    </form>
-
-    <details class="card" id="setting">
-      <summary>換算設定</summary>
-      <div class="f" style="margin-top:12px"><label class="l" for="bl">桶子容量（公升）</label><input id="bl" type="number" min="1" inputmode="numeric"></div>
-      <div class="f"><label class="l" for="den">廚餘每公升重（公斤）</label><input id="den" type="number" min="0.1" step="0.05" inputmode="decimal"></div>
-      <div class="f"><label class="l" for="unit">下表的桶數是</label><select id="unit"><option value="週">一週的量（每天 ＝ ÷ 7）</option><option value="天">一天的量</option></select></div>
-      <label class="l">桌數換算桶數</label>
-      <div class="tiers" id="tiers"></div>
-      <div class="hint">超過最大桌數時按比例增加</div>
-      <button type="button" class="btn sm" id="resetSet" style="margin-top:10px">恢復預設</button>
-    </details>
-  </div>
-
-  <!-- ===== 右邊：每天記錄與合計 ===== -->
+<main>
+  <h1>廚餘天數計算</h1>
+  <p class="sub">填平日、假日各幾天，算出總共幾桶、幾噸（沒滿一桶以一桶計）</p>
   <div class="card">
-    <div class="top"><h2>每日記錄</h2><button class="btn sm" id="xlsx">匯出 Excel</button></div>
-    <div id="list"></div>
-  </div>
-</div>
-<div class="toast" id="toast" role="status"></div>
+    <div class="grid">
+      <div class="box">
+        <h2>平日 <small style="font-weight:400;font-size:12px">週一～五</small></h2>
+        <label for="wd">天數</label><input id="wd" type="number" min="0" inputmode="numeric" placeholder="0">
+        <label for="wdb">每天幾桶</label><input id="wdb" class="sm" type="number" min="0" inputmode="numeric">
+        <div class="line" id="wdl"></div>
+      </div>
+      <div class="box we">
+        <h2>假日 <small style="font-weight:400;font-size:12px">週六、日</small></h2>
+        <label for="we">天數</label><input id="we" type="number" min="0" inputmode="numeric" placeholder="0">
+        <label for="web">每天幾桶</label><input id="web" class="sm" type="number" min="0" inputmode="numeric">
+        <div class="line" id="wel"></div>
+      </div>
+    </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <div class="total">
+      <span id="days">合計 0 天</span>
+      <div class="n" id="tb">0<small>桶</small></div>
+      <div class="u"><span id="tl">0 公升</span><span id="tt">0 噸</span></div>
+    </div>
+
+    <div class="set">
+      <div><label for="bl">一桶幾公升</label><input id="bl" class="sm" type="number" min="1" inputmode="numeric"></div>
+      <div><label for="den">每公升幾公斤</label><input id="den" class="sm" type="number" min="0.1" step="0.05" inputmode="decimal"></div>
+    </div>
+    <div class="note">每天桶數預設：平日 1 桶、假日 2 桶（依先前的估算），可以直接改。桶數有小數會進位成整桶。<br>重量 ＝ 桶數 × 公升 × 每公升公斤（以滿桶計）。</div>
+  </div>
+</main>
 <script>
 {
-const $ = s => document.querySelector(s);
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pad = n => String(n).padStart(2, '0');
-const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const 星期 = ['日', '一', '二', '三', '四', '五', '六'];
-const isWE = s => { const w = parse(s).getDay(); return w === 0 || w === 6; };
-const num = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('zh-TW', { maximumFractionDigits: d });
+const $ = s => document.getElementById(s);
 const 進位 = v => Math.max(0, Math.ceil((+v || 0) - 1e-9)); // 沒滿一桶也算一桶
-let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); };
+const 整數 = v => Math.max(0, Math.round(+v || 0));
+const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('zh-TW', { maximumFractionDigits: d });
+// 預設值；這台裝置上次填的會記住
+const DEF = { wd: '', we: '', wdb: 1, web: 2, bl: 200, den: 0.75 };
+let V = DEF; try { V = { ...DEF, ...JSON.parse(localStorage.getItem('kw-days') || '{}') }; } catch {}
+Object.keys(DEF).forEach(k => { $(k).value = V[k]; });
 
-// ===== 設定（預設依先前提供的資料）與記錄，都存在這台裝置 =====
-const DEF = { bucketL: 200, density: 0.75, unit: '週', tiers: [{ min: 80, max: 100, b: 12 }, { min: 50, max: 79, b: 6 }, { min: 1, max: 49, b: 3 }] };
-const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-let C = { ...JSON.parse(JSON.stringify(DEF)), ...get('kw-day-set', {}) };
-let R = get('kw-day-rec', []); // [{date, tables}]
-
-// ===== 計算：桌數 → 當天桶數 =====
-function 原始桶(tables) {
-  const t = +tables || 0; if (t <= 0) return 0;
-  const ts = C.tiers.filter(x => +x.b > 0).sort((a, b) => a.min - b.min); if (!ts.length) return 0;
-  const hit = ts.find(x => t >= +x.min && t <= +x.max); let b;
-  if (hit) b = +hit.b;
-  else { const top = ts[ts.length - 1];
-    if (t > +top.max) b = +top.b * t / ((+top.min + +top.max) / 2);
-    else { const low = [...ts].reverse().find(x => t > +x.max); b = low ? +low.b : +ts[0].b; } }
-  return C.unit === '週' ? b / 7 : b;
+function calc() {
+  const wd = 整數($('wd').value), we = 整數($('we').value);
+  const wdb = 進位($('wdb').value), web = 進位($('web').value);
+  const L = +$('bl').value || 200, den = +$('den').value || 0.75;
+  const a = wd * wdb, b = we * web, tot = a + b;
+  const 噸 = n => n * L * den / 1000;
+  $('wdl').innerHTML = `${wd} 天 × ${wdb} 桶 ＝ <b>${a} 桶</b>`;
+  $('wel').innerHTML = `${we} 天 × ${web} 桶 ＝ <b>${b} 桶</b>`;
+  $('days').textContent = `合計 ${wd + we} 天`;
+  $('tb').innerHTML = `${tot.toLocaleString('zh-TW')}<small>桶</small>`;
+  $('tl').textContent = `${(tot * L).toLocaleString('zh-TW')} 公升`;
+  $('tt').textContent = `${fmt(噸(tot))} 噸`;
+  try { localStorage.setItem('kw-days', JSON.stringify(Object.fromEntries(Object.keys(DEF).map(k => [k, $(k).value])))); } catch {}
 }
-const 桶 = t => 進位(原始桶(t));
-const 公升 = b => b * (+C.bucketL || 200);
-const 噸 = b => 公升(b) * (+C.density || 0.75) / 1000;
-const 噸字 = b => `${num(噸(b), 2)} 噸`;
-
-// ===== 今天的結果 =====
-function showRes() {
-  const d = $('#date').value || ymd(new Date()); const we = isWE(d); const t = +$('#tables').value || 0;
-  $('#day').textContent = `星期${星期[parse(d).getDay()]}・${we ? '假日' : '平日'}`; $('#day').className = 'pill' + (we ? ' we' : '');
-  const raw = 原始桶(t), b = 桶(t);
-  $('#res').className = 'res' + (we ? ' we' : '');
-  $('#res').innerHTML = `<div class="n">${b}<small>桶</small></div>
-    <div class="u"><span>${公升(b).toLocaleString('zh-TW')} 公升</span><span>${噸字(b)}</span></div>
-    <div class="why">${t ? `${t} 桌 → ${num(raw)} 桶${raw !== b ? `，進位成 ${b} 桶` : ''}` : '輸入桌數就會算出來'}</div>`;
-  const ex = R.find(r => r.date === d); $('#add').textContent = ex ? `更新這天（原本 ${ex.tables} 桌）` : '加入記錄';
-}
-
-// ===== 記錄與合計 =====
-function showList() {
-  const rows = [...R].sort((a, b) => b.date.localeCompare(a.date));
-  if (!rows.length) { $('#list').innerHTML = '<div class="empty">還沒有記錄。左邊填好桌數，按「加入記錄」。</div>'; return; }
-  const all = rows.map(r => ({ ...r, b: 桶(r.tables), we: isWE(r.date) }));
-  const tot = all.reduce((a, r) => a + r.b, 0);
-  const avg = list => list.length ? 進位(list.reduce((a, r) => a + r.b, 0) / list.length) : 0;
-  const wd = all.filter(r => !r.we), we = all.filter(r => r.we);
-  const box = (label, b, cls = '', note = '') => `<div class="${cls}"><span>${label}</span><b>${b} 桶</b><i>${噸字(b)}${note}</i></div>`;
-  $('#list').innerHTML = `<div class="sum">${box('合計', tot, '', `・${all.length} 天`)}${box('日均值', avg(all))}${box('平日均值', avg(wd), '', `・${wd.length} 天`)}${box('假日均值', avg(we), 'we', `・${we.length} 天`)}</div>
-    <div style="overflow-x:auto"><table><thead><tr><th>日期</th><th>桌數</th><th>桶數</th><th>公升</th><th>噸數</th><th></th></tr></thead><tbody>
-    ${all.map(r => `<tr class="${r.we ? 'we' : ''}"><td>${esc(r.date.slice(5).replace('-', '/'))}（${星期[parse(r.date).getDay()]}）</td><td>${esc(r.tables)}</td><td><b>${r.b}</b></td><td>${公升(r.b).toLocaleString('zh-TW')}</td><td>${num(噸(r.b), 2)}</td>
-      <td><button class="x" data-del="${esc(r.date)}" aria-label="刪除這天">✕</button></td></tr>`).join('')}
-    </tbody></table></div><div class="hint">均值 ＝ 合計 ÷ 天數，再進位成整桶</div>`;
-}
-
-// ===== 設定區 =====
-function showSet() {
-  $('#bl').value = C.bucketL; $('#den').value = C.density; $('#unit').value = C.unit;
-  $('#tiers').innerHTML = '<span>桌數從</span><span>到</span><span>桶數</span>' + C.tiers.map((t, i) =>
-    ['min', 'max', 'b'].map(f => `<input type="number" min="0" inputmode="decimal" aria-label="換算表第${i + 1}列" data-i="${i}" data-f="${f}" value="${esc(t[f])}">`).join('')).join('');
-}
-const refresh = () => { put('kw-day-set', C); showRes(); showList(); };
-
-// ===== 互動 =====
-$('#date').value = ymd(new Date()); $('#date').max = ymd(new Date());
-$('#date').addEventListener('change', () => { const ex = R.find(r => r.date === $('#date').value); if (ex) $('#tables').value = ex.tables; showRes(); });
-$('#tables').addEventListener('input', showRes);
-$('#calc').addEventListener('submit', ev => {
-  ev.preventDefault();
-  const d = $('#date').value || ymd(new Date()); const t = $('#tables').value;
-  if (t === '' || +t < 0) return toast('請填桌數');
-  R = R.filter(r => r.date !== d); R.push({ date: d, tables: Math.round(+t) }); put('kw-day-rec', R);
-  toast(`已記錄 ${d.slice(5)}：${Math.round(+t)} 桌 → ${桶(t)} 桶`); showRes(); showList();
-});
-$('#list').addEventListener('click', ev => {
-  const b = ev.target.closest('[data-del]'); if (!b) return;
-  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '刪除?'; return; }
-  R = R.filter(r => r.date !== b.dataset.del); put('kw-day-rec', R); showRes(); showList(); toast('已刪除');
-});
-$('#setting').addEventListener('input', ev => {
-  const el = ev.target;
-  if (el.id === 'bl') C.bucketL = +el.value; else if (el.id === 'den') C.density = +el.value; else if (el.id === 'unit') C.unit = el.value;
-  else if (el.dataset.i) C.tiers[+el.dataset.i][el.dataset.f] = +el.value;
-  refresh();
-});
-$('#unit').addEventListener('change', () => { C.unit = $('#unit').value; refresh(); });
-$('#resetSet').addEventListener('click', () => { C = JSON.parse(JSON.stringify(DEF)); showSet(); refresh(); toast('已恢復預設'); });
-$('#xlsx').addEventListener('click', () => {
-  if (!window.XLSX) return toast('Excel 元件還沒載入，請稍候再試');
-  if (!R.length) return toast('還沒有記錄');
-  const rows = [...R].sort((a, b) => a.date.localeCompare(b.date)).map(r => { const b = 桶(r.tables); return [r.date, '週' + 星期[parse(r.date).getDay()], isWE(r.date) ? '假日' : '平日', r.tables, b, 公升(b), +噸(b).toFixed(3)]; });
-  const ws = XLSX.utils.aoa_to_sheet([['日期', '星期', '平日/假日', '桌數', '桶數', '公升', '公噸'], ...rows]);
-  ws['!cols'] = [12, 6, 9, 7, 7, 8, 8].map(w => ({ wch: w }));
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '每日廚餘');
-  XLSX.writeFile(wb, `每日廚餘_${ymd(new Date())}.xlsx`); toast('已下載 Excel 檔');
-});
-
-showSet(); showRes(); showList();
+document.addEventListener('input', calc);
+calc();
 }
 </script>
 </body>
