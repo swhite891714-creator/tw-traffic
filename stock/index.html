@@ -627,7 +627,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* 視窗介於 1100～1279：搜尋框一排、分頁移到下一排，兩個都不會被擠小 */
 @media (min-width:1100px) and (max-width:1279px){
   .dock{grid-template-columns:minmax(0,1fr)!important;row-gap:10px}
-  .sbox{max-width:560px}
+  .sbrow{max-width:560px}
   #tabs{justify-self:start}
 }
 
@@ -689,6 +689,23 @@ html.mk-4 .wrap{position:relative;z-index:1}
   html.lay-b #list>*,html.lay-b #consList>*,html.lay-b #trList>*{column-span:all}
   html.lay-b #list>details.cat,html.lay-b #consList>details.cat,html.lay-b #trList>details.cat:not(.nosblk):not(.owblk){column-span:none;display:inline-block;width:100%;break-inside:avoid;-webkit-column-break-inside:avoid;margin:0 0 16px!important;vertical-align:top}
 }
+
+/* 標題列 Logo 可以按（回首頁） */
+#homeLink{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:10px;transition:opacity .15s}
+#homeLink:hover{opacity:.88}#homeLink:active{opacity:.7}
+#homeLink:focus-visible{outline:2px solid #fff;outline-offset:3px}
+/* 返回鍵：放在上方搜尋框左邊（固定在畫面上方，手機不會被下方的列擋住），寫出會回到哪裡 */
+.sbrow{display:flex;gap:8px;align-items:center;min-width:0}
+.sbrow .sbox{flex:1 1 auto;min-width:0}
+#navBack{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;height:44px;max-width:46%;padding:0 12px 0 6px;border-radius:12px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);font:inherit;font-size:15px;font-weight:800;cursor:pointer;white-space:nowrap;min-width:0}
+#navBack svg{width:20px;height:20px;flex:0 0 auto}
+#navBack span{flex:0 0 auto}
+#navBack small{font-size:12px;font-weight:600;opacity:.85;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#navBack:active{transform:scale(.96)}
+#navBack[hidden]{display:none}
+html.ds-wood #navBack{background:rgba(255,255,255,.14);border-color:rgba(255,240,220,.55);color:#fff}
+@media (max-width:360px){#navBack small{display:none}}
+@media (min-width:1100px){#navBack{max-width:220px}}
 </style>
 </head>
 <body>
@@ -704,12 +721,13 @@ html.mk-4 .wrap{position:relative;z-index:1}
 })();
 </script>
 <div class="wrap">
-  <div class="top"><h1><img class="mklogo" src="mk-logo.png" alt="MonKustom Enterprise Co." width="1000" height="299"><span class="mkt">庫存查詢</span></h1><span class="status" id="status">讀取中…</span></div>
+  <div class="top"><h1 id="homeLink" role="link" tabindex="0" title="回首頁" aria-label="回首頁"><img class="mklogo" src="mk-logo.png" alt="MonKustom Enterprise Co." width="1000" height="299"><span class="mkt">庫存查詢</span></h1><span class="status" id="status">讀取中…</span></div>
   <div class="dock">
+    <div class="sbrow"><button type="button" id="navBack" hidden aria-label="返回剛剛看的畫面"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>返回</span><small id="navBackT"></small></button>
     <div class="sbox">
       <input id="q" type="search" placeholder="輸入型號、品牌、類別或客戶" autocomplete="off" enterkeyhint="search" aria-label="搜尋">
       <button type="button" id="qClear" aria-label="清除搜尋" hidden>×</button>
-    </div>
+    </div></div>
     <div class="tabs" role="tablist" id="tabs" hidden>
       <button type="button" class="tab" role="tab" data-v="stock" aria-selected="true"><span class="tl2">庫存</span><small id="tabStockN"></small></button>
       <button type="button" class="tab" role="tab" data-v="tr" aria-selected="false"><span class="tl2">已訂貨<i class="tsep">・</i><br>即將到貨</span><small id="tabTrN"></small></button>
@@ -772,7 +790,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-11-29.1';
+const PAGE_VER='2026-11-29.2';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
@@ -1214,28 +1232,61 @@ function setView(v){
 }
 function goView(v){fItemK=-1;setView(v);renderCons();window.scrollTo(0,0)}
 
+/* ---------- 返回上一頁：記住每次切換前看的畫面（分頁、品牌、類別、搜尋、客戶、捲到哪裡），
+   按左下角「‹ 返回」或手機的返回手勢，就回到剛剛看的地方 ---------- */
+const NAV=[];let navBusy=false,navHist=false;
+const VNAME={tr:'已訂貨・即將到貨',cons:'客戶寄庫',owe:'客戶缺貨',loan:'客戶借出'};
+function navLabel(s){
+  if(s.view==='stock'){const q=s.q.trim();return q?`搜尋「${q.length>8?q.slice(0,8)+'…':q}」`:s.fBrand&&s.fType?`${s.fBrand}・${s.fType}`:s.fBrand||s.fType||(s.showAll?'全部商品':'首頁')}
+  return (VNAME[s.view]||'')+(s.fCust?`・${s.fCust}`:'');
+}
+function navState(){return {view,fBrand,fType,statusF,q:$('q').value,fCust,fRep,fItemK,cAll,showAll,y:Math.round(window.scrollY)}}
+function navPush(){
+  if(navBusy||!data)return;const s=navState(),l=NAV[NAV.length-1];
+  if(l&&['view','fBrand','fType','statusF','q','fCust','fRep','showAll'].every(k=>l[k]===s[k])&&Math.abs(l.y-s.y)<40)return;
+  NAV.push(s);if(NAV.length>40)NAV.shift();
+  try{history.pushState({jxn:NAV.length},'');navHist=true}catch(e){navHist=false}
+  paintBack();
+}
+function navRestore(){
+  const s=NAV.pop();if(!s){paintBack();return}
+  navBusy=true;
+  $('q').value=s.q;setView(s.view);
+  fBrand=s.fBrand;fType=s.fType;statusF=s.statusF;fCust=s.fCust;fRep=s.fRep;fItemK=s.fItemK;cAll=s.cAll;showAll=s.showAll;
+  render();renderCons();navBusy=false;paintBack();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,s.y)));
+}
+function paintBack(){const b=$('navBack');if(!b)return;const s=NAV[NAV.length-1];b.hidden=!s;if(s)$('navBackT').textContent=navLabel(s)}
+// 返回鍵：有寫進瀏覽器紀錄就走瀏覽器的上一頁（手機返回手勢也一樣），沒有就直接還原
+function navGoBack(){if(!NAV.length)return;if(navHist){try{history.back();return}catch(e){}}navRestore()}
+window.addEventListener('popstate',()=>{if(NAV.length)navRestore()});
+// 標題列的公司 Logo：按下去回首頁
+document.addEventListener('click',e=>{if(e.target.closest('#navBack')){navGoBack();return}if(e.target.closest('#homeLink'))goHome()});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.id==='homeLink'){e.preventDefault();goHome()}});
+function goHome(){navPush();fBrand='';fType='';statusF='';$('q').value='';showAll=false;fItemK=-1;setView('stock');render();renderCons();window.scrollTo(0,0)}
+
 /* ---------- 事件 ---------- */
 // 「全部收起／全部展開」：寄庫、借出、即將到貨清單共用
 ['consList','trList'].forEach(id=>$(id).addEventListener('click',e=>{const fo=e.target.closest('[data-fold]');if(!fo)return;const ds=[...$(id).querySelectorAll('details.cat')],any=ds.some(d=>d.open);ds.forEach(d=>{d.open=!any;OPEN[d.dataset.ok]=!any});fo.textContent=any?'全部展開':'全部收起'}));
 $('trList').addEventListener('click',e=>{
   const cb=e.target.closest('[data-cc]');if(cb){const k=cb.dataset.cc,box=cb.parentNode,op=!box.classList.contains('all');box.classList.toggle('all',op);op?CCOPEN.add(k):CCOPEN.delete(k);cb.textContent=op?'收合 ˄':`還有 ${cb.dataset.n} 位 ›`;return}
-  if(e.target.closest('[data-nosjump]')){const d=$('nosSec');if(d){d.open=true;OPEN[d.dataset.ok]=true;d.scrollIntoView({behavior:'smooth',block:'start'})}return}
-  if(e.target.closest('[data-owjump]')){const d=$('owNoTr');if(d){d.open=true;OPEN[d.dataset.ok]=true;d.scrollIntoView({behavior:'smooth',block:'start'})}}
+  if(e.target.closest('[data-nosjump]')){navPush();const d=$('nosSec');if(d){d.open=true;OPEN[d.dataset.ok]=true;d.scrollIntoView({behavior:'smooth',block:'start'})}return}
+  if(e.target.closest('[data-owjump]')){navPush();const d=$('owNoTr');if(d){d.open=true;OPEN[d.dataset.ok]=true;d.scrollIntoView({behavior:'smooth',block:'start'})}}
 });
-$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(b)goView(b.dataset.v)};
-$('selCust').onchange=()=>{fCust=$('selCust').value;renderCons()};
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(b){if(b.dataset.v!==view)navPush();goView(b.dataset.v)}};
+$('selCust').onchange=()=>{navPush();fCust=$('selCust').value;renderCons()};
 $('consList').addEventListener('click',e=>{if(e.target.closest('[data-bshot]')){showBookShotOpts();return}if(e.target.closest('[data-call]')){cAll=true;renderCons()}else if(e.target.closest('[data-cnone]')){cAll=false;renderCons();window.scrollTo(0,0)}});
 $('selTrB').onchange=()=>{trB=$('selTrB').value;if(trT&&!trItems().some(i=>(!trB||bKey(i)===trB)&&tKey(i)===trT))trT='';renderTr()};
 $('selTrT').onchange=()=>{trT=$('selTrT').value;if(trB&&!trItems().some(i=>(!trT||tKey(i)===trT)&&bKey(i)===trB))trB='';renderTr()};
-$('selRep').onchange=()=>{fRep=$('selRep').value;fCust='';renderCons()};
+$('selRep').onchange=()=>{navPush();fRep=$('selRep').value;fCust='';renderCons()};
 $('onlyItemClear').onclick=()=>{fItemK=-1;renderCons()};
 $('q').oninput=()=>{render();renderCons()};
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)e.target.blur()});
 $('qClear').onclick=()=>{$('q').value='';render();renderCons();$('q').focus()};
 $('chipStatus').onclick=e=>{const b=e.target.closest('[data-s]');if(b){statusF=b.dataset.s;render()}};
-$('selBrand').onchange=()=>{fBrand=$('selBrand').value;
+$('selBrand').onchange=()=>{navPush();fBrand=$('selBrand').value;
   const it=(data&&data.items)||[];if(fType&&!it.some(i=>(!fBrand||bKey(i)===fBrand)&&tKey(i)===fType))fType='';render()};
-$('selType').onchange=()=>{fType=$('selType').value;
+$('selType').onchange=()=>{navPush();fType=$('selType').value;
   const it=(data&&data.items)||[];if(fBrand&&!it.some(i=>(!fType||tKey(i)===fType)&&bKey(i)===fBrand))fBrand='';render()};
 $('fClear').onclick=()=>{fBrand='';fType='';statusF='';$('q').value='';showAll=false;render();renderCons()};
 /* ---------- 存成圖片 ----------
@@ -1482,6 +1533,7 @@ $('list').addEventListener('click',e=>{
   const fo=e.target.closest('[data-fold]');if(fo){const ds=[...$('list').querySelectorAll('details.cat')],any=ds.some(d=>d.open);ds.forEach(d=>{d.open=!any;OPEN[d.dataset.ok]=!any});fo.textContent=any?'全部展開':'全部收起';return}
   const hb=e.target.closest('[data-brand],[data-type],[data-all],[data-home]');
   if(hb){
+    navPush();
     if(hb.dataset.brand!==undefined){fBrand=hb.dataset.brand;fType=''}
     else if(hb.dataset.type!==undefined){fType=hb.dataset.type;fBrand=''}
     else if(hb.dataset.all!==undefined)showAll=true;
@@ -1489,13 +1541,13 @@ $('list').addEventListener('click',e=>{
     render();renderCons();window.scrollTo(0,0);return;
   }
   const xk=e.target.closest('[data-xk]');if(xk){const k=xk.dataset.xk,y=xk.getBoundingClientRect().top;OPEN[k]=!OPEN[k];render();const nb=[...document.querySelectorAll('[data-xk]')].find(b=>b.dataset.xk===k);if(nb&&!OPEN[k])window.scrollBy(0,nb.getBoundingClientRect().top-y);return}
-  const xc=e.target.closest('[data-xc]');if(xc){fItemK=-1;setView(xc.dataset.xc);fCust=xc.dataset.xn;$('q').value='';render();renderCons();window.scrollTo(0,0);return}
-  const v=e.target.closest('[data-view]');if(v){goView(v.dataset.view);return}
+  const xc=e.target.closest('[data-xc]');if(xc){navPush();fItemK=-1;setView(xc.dataset.xc);fCust=xc.dataset.xn;$('q').value='';render();renderCons();window.scrollTo(0,0);return}
+  const v=e.target.closest('[data-view]');if(v){navPush();goView(v.dataset.view);return}
   const c=e.target.closest('[data-clear]');
   if(c){if(c.dataset.clear==='q')$('q').value='';else{fBrand='';fType='';statusF=''}render();renderCons();return}
   // 只有按「看寄庫／看缺貨… ›」按鈕才切到那個分頁，把有這個商品的客戶排前面並標示；點商品列其他地方不動
   const b=e.target.closest('.gob[data-go]');if(!b)return;
-  fItemK=+b.dataset.k;fCust='';$('q').value='';setView(b.dataset.go);renderCons();render();
+  navPush();fItemK=+b.dataset.k;fCust='';$('q').value='';setView(b.dataset.go);renderCons();render();
   const el=$('consList').querySelector('.row.hl');try{if(el)el.scrollIntoView({block:'center'});else window.scrollTo(0,0)}catch(x){}
 });
 
