@@ -720,8 +720,23 @@ html.mk-1 .top h1 .homebtn,html.mk-4 .top h1 .homebtn{gap:12px}
 #navFab[hidden]{display:none}
 body.noscroll #navFab{display:none}
 /* 有「上一頁」時，「置頂」移到右下角，兩顆左右分開 */
-body.hasback #toTop{left:auto;right:max(14px,env(safe-area-inset-right,0px));margin:0}
-@media (min-width:1100px){#navFab{left:max(24px,calc(50% - 640px + 32px));bottom:28px}body.hasback #toTop{right:max(24px,calc(50% - 640px + 32px))}}
+
+/* ===== 下方浮動按鈕（上一頁、置頂）：縮小、固定左右兩角、往下捲時收起，盡量不擋畫面 ===== */
+#toTop{left:auto!important;right:max(14px,env(safe-area-inset-right,0px))!important;margin:0!important;width:44px!important;height:44px!important;padding:0!important;justify-content:center;border-radius:50%!important;opacity:.92}
+#toTop .ttx{display:none}
+#toTop svg{width:22px;height:22px}
+#navFab{height:40px;padding:0 13px 0 8px;font-size:14px;opacity:.94}
+#navFab svg{width:20px;height:20px}
+#toTop,#navFab{transition:transform .25s ease,opacity .25s ease}
+body.fabhide #toTop,body.fabhide #navFab{transform:translateY(calc(100% + 40px))!important;opacity:0;pointer-events:none}
+.wrap{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))!important}
+/* 電腦版：兩顆都變成小圓鈕，放在畫面左右兩角（內容兩側的空白處），滑鼠移上去才顯示文字 */
+@media (min-width:1100px){
+  #navFab{left:20px!important;bottom:24px!important;width:48px;height:48px;padding:0;justify-content:center;border-radius:50%}
+  #navFab .ttx{position:absolute;left:56px;white-space:nowrap;background:var(--fg);color:var(--bg);font-size:13px;padding:4px 10px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .15s}
+  #navFab:hover .ttx{opacity:1}
+  #toTop{right:20px!important;bottom:24px!important;width:48px!important;height:48px!important}
+}
 </style>
 </head>
 <body>
@@ -806,7 +821,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-11-30.2';
+const PAGE_VER='2026-11-30.3';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
@@ -1260,13 +1275,13 @@ function navState(){return {view,fBrand,fType,statusF,q:$('q').value,fCust,fRep,
 function navPush(){
   if(navBusy||!data)return;const s=navState(),l=NAV[NAV.length-1];
   if(l&&['view','fBrand','fType','statusF','q','fCust','fRep','showAll'].every(k=>l[k]===s[k])&&Math.abs(l.y-s.y)<40)return;
-  NAV.push(s);if(NAV.length>40)NAV.shift();
+  NAV.push(s);if(NAV.length>40)NAV.shift();window.__fabHold=Date.now()+1200;
   try{history.pushState({jxn:NAV.length},'');navHist=true}catch(e){navHist=false}
   paintBack();
 }
 function navRestore(){
   const s=NAV.pop();if(!s){paintBack();return}
-  navBusy=true;
+  navBusy=true;window.__fabHold=Date.now()+1200;
   $('q').value=s.q;setView(s.view);
   fBrand=s.fBrand;fType=s.fType;statusF=s.statusF;fCust=s.fCust;fRep=s.fRep;fItemK=s.fItemK;cAll=s.cAll;showAll=s.showAll;
   render();renderCons();navBusy=false;paintBack();
@@ -1605,14 +1620,21 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
   addEventListener('popstate',()=>{if(!bg.hidden){pushed=false;close()}});
 })();
 </script>
-<button type="button" id="navFab" hidden aria-label="返回上一頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>上一頁</span></button>
-<button type="button" id="toTop" aria-label="回到最上面" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l7-7 7 7"/><path d="M12 4v16"/></svg>置頂</button>
+<button type="button" id="navFab" hidden aria-label="返回上一頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="ttx">上一頁</span></button>
+<button type="button" id="toTop" aria-label="回到最上面" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l7-7 7 7"/><path d="M12 4v16"/></svg><span class="ttx">置頂</span></button>
 <script>
 // 一鍵回到最上面：往下捲超過一個畫面才出現
 (function(){const b=document.getElementById('toTop');if(!b)return;let t=0;
   const upd=()=>{b.hidden=(window.scrollY||document.documentElement.scrollTop)<300};
   addEventListener('scroll',()=>{if(!t)t=requestAnimationFrame(()=>{t=0;upd()})},{passive:true});
   b.addEventListener('click',()=>{try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){window.scrollTo(0,0)}});upd()})();
+// 「上一頁」「置頂」：往下捲（在看內容）時先收起來不擋畫面；往上捲、捲到底或回到最上面時再出現
+(function(){let last=window.scrollY||0;
+  addEventListener('scroll',()=>{const y=window.scrollY||0,B=document.body;
+    if(Date.now()<(window.__fabHold||0)){last=y;B.classList.remove('fabhide');return}
+    const d=y-last,end=y+innerHeight>=document.documentElement.scrollHeight-40;
+    if(y<120||end||d<-6)B.classList.remove('fabhide');else if(d>6)B.classList.add('fabhide');
+    if(Math.abs(d)>6)last=y},{passive:true})})();
 </script>
 <button type="button" id="kbHide" hidden aria-label="收起鍵盤"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>收起鍵盤</button>
 <script>
