@@ -162,6 +162,18 @@ textarea.t{min-height:70px;resize:vertical}
 .li-stack{grid-template-columns:1fr}
 .li-row{grid-template-columns:1fr 1fr 1fr;height:12px;align-self:center;margin:6px 0}
 .li-main{grid-template-columns:1fr 1fr;grid-template-rows:2fr 1fr}.li-main i:first-child{grid-column:1/-1}
+.li-grid3{grid-template-columns:1fr 1fr 1fr}
+.li-side{grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr}.li-side i:first-child{grid-row:1/-1}
+.lays{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 空白頁的編輯卡片 */
+.fblk{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--field)}
+.fblk .hd{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin-bottom:6px}
+.fblk .hd b{color:var(--ink)}
+.fblk .hd .tools{margin-left:auto;display:flex;gap:4px}
+.fblk textarea.t{min-height:90px}
+.fblk .segs{margin-top:4px}
+.fblk .imgs .thumb{background-size:contain;background-color:#fff}
+.fadd{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}
 .fitbar{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
 .fitbox{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;background:var(--field)}
 .fitbox .fh{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap}
@@ -308,6 +320,22 @@ select.t{cursor:pointer}
 .prod .pl.lay-main{grid-template-columns:repeat(3,minmax(0,1fr))}
 .prod .pl.lay-main .pic:first-child{grid-column:1/-1}
 .prod .pl.lay-main.n2 .pic:nth-child(2){grid-column:2/span 1}
+.prod .pl.lay-main.n5{grid-template-columns:repeat(4,minmax(0,1fr))}
+.prod .pl.lay-main.n6{grid-template-columns:repeat(5,minmax(0,1fr))}
+.prod .pl.lay-grid.n5 .pic:nth-child(5){grid-column:2/span 2}
+.prod .pl.lay-row.n5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.prod .pl.lay-row.n6{grid-template-columns:repeat(6,minmax(0,1fr))}
+/* 三欄平均：3 張一排；2、4 張改成兩欄；5 張＝上三下二 */
+.prod .pl.lay-grid3{grid-template-columns:repeat(6,minmax(0,1fr))}
+.prod .pl.lay-grid3 .pic{grid-column:span 2}
+.prod .pl.lay-grid3.n2 .pic,.prod .pl.lay-grid3.n4 .pic,.prod .pl.lay-grid3.n5 .pic:nth-child(n+4){grid-column:span 3}
+.prod .pl.lay-grid3 .pic:nth-child(n+4),.prod .pl.lay-grid3.n4 .pic:nth-child(n+3){margin-top:var(--ign,0)}
+/* 大圖＋右側小圖：左邊主圖，右邊小圖一張張往下排，總高度跟主圖一樣 */
+.prod .pl.lay-side{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.prod .pl.lay-side .side{display:flex;flex-direction:column;gap:var(--ig,6px);height:0;min-height:100%}
+.prod .pl.lay-side .side .pic{flex:1 1 0;min-height:0;aspect-ratio:auto;height:auto}
+/* 單一產品圖片放上方（整張寬） */
+.prod.ptop,.prod.c.ptop{grid-template-columns:minmax(0,1fr);gap:10px}
 /* 只有 1 張圖：不管選哪種排列，都是整欄寬的大圖 */
 .prod .pl.n1[class*="lay-"]{grid-template-columns:1fr}.prod .pl.n1 .pic{grid-column:1/-1}
 /* 整張寬：圖片在上方佔滿寬度，規格在下面 */
@@ -406,6 +434,21 @@ select.t{cursor:pointer}
 .page.pm-color.pmo-both .lt td.pr,.page.pm-color.pmo-p1 .lt td.pr.p1,.page.pm-color.pmo-p2 .lt td.pr.p2{color:var(--pbg)}
 .page .lt td.dc{white-space:pre-line}
 .page .heading{text-align:center;font-weight:900;font-size:26px;margin:0 0 12px}
+/* ===== 空白頁：自由排的文字區、圖片區 ===== */
+.page .fb{margin:0 0 var(--fbg,14px)}
+.page .fb:last-child{margin-bottom:0}
+.page .ft{white-space:pre-wrap;word-break:break-word;line-height:1.55;color:var(--ftc,#222)}
+.page .ft.s{font-size:12px}.page .ft.m{font-size:15px}.page .ft.l{font-size:20px}.page .ft.xl{font-size:28px;line-height:1.35}.page .ft.xxl{font-size:40px;line-height:1.25}
+.page .ft.b{font-weight:800}
+.page .ft.box{background:rgba(0,0,0,.05);border-radius:8px;padding:10px 14px}
+.page .fi{display:grid;gap:var(--fg,8px);grid-template-columns:repeat(var(--fc,2),minmax(0,1fr));align-items:start}
+.page .fi .im{width:100%;background:center/contain no-repeat;border-radius:3px}
+.page .fi.cover .im{background-size:cover}
+.page .fi.lead .im:first-child{grid-column:1/-1}
+.page .fi .cap{font-size:12px;color:#555;text-align:center;margin-top:3px}
+.page .fi .cell{min-width:0}
+.page .fi.lead .cell:first-child{grid-column:1/-1}
+.page .fempty{border:2px dashed #cfcfcf;border-radius:10px;color:#9a9a9a;text-align:center;padding:60px 10px;font-size:15px}
 .exporting .page .ph,.exporting .page .noimg{visibility:hidden}
 
 #out{position:fixed;left:-20000px;top:0}
@@ -534,6 +577,13 @@ const isBlankSpecs = specs => !specs.some(r => (r[1] || '').trim()) && specs.map
 const blankSingle = () => ({ id: uid(), type: 'single', imgLayout: 'inherit', section: '', url: '', variant: '', model: '', p1: '', p2: '', imgs: [], bullets: '', specs: DEFAULT_KEYS.map(k => [k, '']) });
 const blankRow = () => ({ id: uid(), img: null, name: '', desc: '', p1: '', p2: '' });
 const blankListPage = () => ({ id: uid(), type: 'list', section: '', heading: '', rows: [blankRow(), blankRow(), blankRow()] });
+// 空白頁：自由加入「文字區」「圖片區」，自己一頁（imgs/specs/rows 留空陣列，舊程式碰到也不會出錯）
+const blankFreeText = () => ({ t: 'text', text: '', size: 'm', align: 'left', bold: false, box: false, color: '#222222' });
+const blankFreeImgs = () => ({ t: 'imgs', imgs: [], cols: 'auto', h: 'auto', hpx: '260', fit: 'contain', gap: '8', lead: false, cap: '' });
+const blankFreePage = () => ({ id: uid(), type: 'free', section: '', heading: '', blocks: [blankFreeText(), blankFreeImgs()], imgs: [], specs: [], rows: [] });
+// 清單頁、空白頁：自己佔一頁，不算產品
+const isSolo = p => !!p && (p.type === "list" || p.type === 'free');
+const soloName = p => p.type === 'free' ? (p.heading || '空白頁') : (p.heading || '清單頁');
 // 系列標題的樣式預設值
 const defaultTS = () => ({ show: true, sub: '', color: '#D7261E', subColor: '#555555', size: 'm', align: 'center', style: 'plain', accent: '#D7261E', imgs: [], imgPos: 'left', imgSize: 'm' });
 const MAX_TITLE_IMGS = 3;
@@ -1024,7 +1074,7 @@ function detectCat(p) {
   for (const [id, re] of CAT_DETECT) if (re.test(all)) return id;
   return '';
 }
-const catOf = p => (p && p.type !== 'list' && (p.cat || detectCat(p))) || '';
+const catOf = p => (p && !isSolo(p) && (p.cat || detectCat(p))) || '';
 // 照分類的段落順序排列規格；對不到段落的項目跟在前一列後面，空白列放最後
 // 一個項目名稱歸到分類的哪一段、段內第幾個關鍵字；對好幾段時選關鍵字最長（最明確）的那段
 function placeKey(key, c) {
@@ -1161,19 +1211,19 @@ function syncFollowers(ref) {
 // 這個產品要對照的參考產品：同一分類裡，優先用你指定的，沒指定就用該分類第一個有填規格的產品
 function specRefFor(p) {
   const c = catOf(p); if (!c) return specRefProduct();
-  const ps = doc.pages.filter(q => q.type !== 'list' && filledRows(q).length && catOf(q) === c);
+  const ps = doc.pages.filter(q => !isSolo(q) && filledRows(q).length && catOf(q) === c);
   const pickId = [doc.specRef, (doc.specRefs || {})[c]].find(id => ps.some(q => q.id === id));
   return ps.find(q => q.id === pickId) || ps[0] || null;
 }
 // 參考產品：使用者指定的，沒指定就用第一個有填規格的產品
 function specRefProduct() {
-  const ps = doc.pages.filter(p => p.type !== 'list');
+  const ps = doc.pages.filter(p => !isSolo(p));
   return ps.find(p => p.id === doc.specRef && filledRows(p).length) || ps.find(p => filledRows(p).length) || null;
 }
 // 把一個產品的規格（含 Claude 濃縮過的版本）照參考產品的順序排好；回傳有沒有變動
 function orderProductSpecs(p, ref) {
   ref = ref || specRefFor(p);
-  if (!ref || ref === p || p.type === 'list') return false;
+  if (!ref || ref === p || isSolo(p)) return false;
   const before = JSON.stringify(p.specs);
   const oldRows = filledRows(p);
   p.specs = orderRowsBy(p.specs, filledRows(ref).map(r => r[0]));
@@ -1254,7 +1304,7 @@ function groupByTemplate(rows, T, n) {
 // 這個產品是不是跟著參考產品排：
 // 預設都跟（「新抓取或濃縮的規格」設成「保持網頁上的順序」時，要按過「照參考排序」才跟）；手動移動過規格就改照自己的
 function followsRef(p, ref) {
-  if (!ref || ref === p || p.type === 'list' || (p.moved && p.moved.length)) return false;
+  if (!ref || ref === p || isSolo(p) || (p.moved && p.moved.length)) return false;
   if (doc.specAutoOrder === 'off' && !p.followRef) return false;
   return filledRows(p).length > 0;
 }
@@ -1420,7 +1470,7 @@ async function normalize43(u, R, F) {
 // 找出還沒整理的圖片並整理；整理完重畫一次
 function allImgSrcs() {
   const list = [];
-  doc.pages.forEach(p => { if (p.type !== 'list') p.imgs.forEach(im => list.push(src(im))); });
+  doc.pages.forEach(p => { if (!isSolo(p)) p.imgs.forEach(im => list.push(src(im))); });
   return list.filter(Boolean);
 }
 // ===== 標題圖片：自動切掉四周的透明或白色空白，LOGO 才能放到最大 =====
@@ -1531,14 +1581,15 @@ function renderEditorThumbs() {
 }
 
 // 圖片區：主圖＋最多 3 張小圖，大小統一
-const MAX_IMGS = 4;
-const LAYOUTS = ['grid', 'stack', 'row', 'main'];
+const MAX_IMGS = 6;
+const LAYOUTS = ['grid', 'grid3', 'stack', 'row', 'main', 'side'];
+const LAY_NAMES = [['grid', '平均排列（兩欄）'], ['grid3', '三欄平均'], ['stack', '上下直排'], ['row', '一排並列'], ['main', '主圖＋下方小圖'], ['side', '大圖＋右側小圖']];
 const layoutOf = p => LAYOUTS.includes(p.imgLayout) ? p.imgLayout : (LAYOUTS.includes(doc.imgLayout) ? doc.imgLayout : 'grid');
 // 圖片間距：自動＝3 張以上靠近一點（3px），1～2 張 6px；也可以自己設 0～16px
 const imgGapPx = n => doc.imgGap === 'c' ? Math.max(-120, Math.min(60, +doc.imgGapC || 0))   // 自訂：滑桿 -120～60px，負數＝互相重疊
   : doc.imgGap && doc.imgGap !== 'auto' ? Math.max(0, Math.min(16, +doc.imgGap || 0)) : (n >= 3 ? 3 : 6);
 // 上下直排 3 張以上：圖片縮到跟右邊規格差不多高，產品不會被撐高、下面的產品不會被擠到下一頁
-const fitSpecOn = (p, n) => n >= 3 && layoutOf(p) === 'stack' && doc.imgCol !== 'top' && (doc.imgFitSpec || 'on') === 'on';
+const fitSpecOn = (p, n) => n >= 3 && layoutOf(p) === 'stack' && doc.imgCol !== 'top' && p.imgSize !== 'top' && (doc.imgFitSpec || 'on') === 'on';
 function picsHTML(p) {
   const ims = p.imgs.slice(0, MAX_IMGS);
   if (!ims.length) return `<div class="pl n1"><div class="noimg">產品圖片</div></div>`;
@@ -1551,7 +1602,10 @@ function picsHTML(p) {
     const ge = j => Math.max(-120, Math.min(60, +((p.gapEach || [])[j - 1]) || 0));
     return `<div class="pl n${n} lay-${lay}${fit ? ' fitspec' : ''}" style="--ig:0px;--ign:0px">${ims.map((im, j) => `<div class="pic" style='${css(photoSrc(im))};${j ? (lay === 'row' ? `margin-left:${ge(j)}px` : `margin-top:${ge(j)}px`) : ''}'></div>`).join('')}</div>`;
   }
-  return `<div class="pl n${n} lay-${layoutOf(p)}${fit ? ' fitspec' : ''}" style="--ig:${Math.max(0, g)}px;--ign:${Math.min(0, g)}px">${ims.map(im => `<div class="pic" style='${css(photoSrc(im))}'></div>`).join('')}</div>`;
+  const one = im => `<div class="pic" style='${css(photoSrc(im))}'></div>`;
+  // 大圖＋右側小圖：右邊小圖包在一欄裡，高度跟主圖一樣
+  if (lay === 'side' && n > 1) return `<div class="pl n${n} lay-side" style="--ig:${Math.max(0, g)}px;--ign:0px">${one(ims[0])}<div class="side">${ims.slice(1).map(one).join('')}</div></div>`;
+  return `<div class="pl n${n} lay-${layoutOf(p)}${fit ? ' fitspec' : ''}" style="--ig:${Math.max(0, g)}px;--ign:${Math.min(0, g)}px">${ims.map(one).join('')}</div>`;
 }
 // 圖片欄大約幾 px（內容寬 674px × 百分比）
 const colPx = () => Math.round(674 * (parseFloat(colWidth()) || 28) / 100);
@@ -1693,14 +1747,16 @@ function modelHTML(p) {
   const tg = tagsOf(p).map(k => `<span class="tg" style="--tc:${TAGMAP[k][2]}">${TAGMAP[k][1]}</span>`).join('');
   return `<div class="model">${p.model ? esc(p.model) : '<span class="ph">產品型號</span>'}${tg ? `<span class="tgs">${tg}</span>` : ''}</div>${(p.sku || '').trim() ? `<div class="sku">料號 ${esc(p.sku.trim())}</div>` : ''}`;
 }
-const prodCls = p => (tagsOf(p).includes('eol') && (doc.footer || {}).eolShade !== 'off' ? ' is-eol' : '');
+const prodCls = p => (tagsOf(p).includes('eol') && (doc.footer || {}).eolShade !== 'off' ? ' is-eol' : '') + (p.imgSize === 'top' && doc.imgCol !== 'top' ? ' ptop' : '');
+// 這個產品自己的圖片欄寬度（沒設就跟整份一樣）
+const prodSty = p => { if (p.imgSize !== 'w' || doc.imgCol === 'top') return ''; const v = Math.max(15, Math.min(75, +p.imgWPct || 40)); return ` style="--pw:${v}%;--pwpx:${Math.round(674 * v / 100)}px"`; };
 // 精簡版產品區塊：小圖＋兩欄重點規格
 function prodCompactHTML(p) {
   const rows = shownRows(p);
   const kv = rows.length
     ? rows.map(r => `<div><b>${esc(r[0])}</b>${esc(r[1])}</div>`).join('')
     : `<div class="ph"><b>規格</b>填入規格，或貼官方網址自動抓取</div>`;
-  return `<div class="prod c${prodCls(p)}">${picsHTML(p)}<div class="pr">
+  return `<div class="prod c${prodCls(p)}"${prodSty(p)}>${picsHTML(p)}<div class="pr">
     <div class="mh">${modelHTML(p)}
     <div class="price">${priceHTML(p)}</div></div>
     <div class="kv">${kv}</div></div></div>`;
@@ -1711,7 +1767,7 @@ function prodListHTML(p) {
   const li = rows.length
     ? rows.map(r => `<li><b>${esc(r[0])}</b><span>${esc(r[1])}</span></li>`).join('')
     : `<li class="ph"><b>規格</b><span>填入規格，或貼官方網址自動抓取</span></li>`;
-  return `<div class="prod c l${prodCls(p)}">${picsHTML(p)}<div class="pr">
+  return `<div class="prod c l${prodCls(p)}"${prodSty(p)}>${picsHTML(p)}<div class="pr">
     <div class="mh">${modelHTML(p)}
     <div class="price">${priceHTML(p)}</div></div>
     <ul class="sl">${li}</ul></div></div>`;
@@ -1725,7 +1781,7 @@ function prodBlockHTML(p) {
   const table = rows.length
     ? `<table><tr><th>項目</th><th>規格與特色</th></tr>${rows.map(r => `<tr><td class="k">${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`
     : `<table><tr><th>項目</th><th>規格與特色</th></tr><tr><td class="k ph">項目</td><td class="ph">填入規格，或貼官方網址自動抓取</td></tr></table>`;
-  return `<div class="prod${prodCls(p)}">${picsHTML(p)}<div class="pr">
+  return `<div class="prod${prodCls(p)}"${prodSty(p)}>${picsHTML(p)}<div class="pr">
     ${modelHTML(p)}
     <div class="price">${priceHTML(p)}</div>
     ${bul.length ? `<ul class="bul">${bul.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
@@ -1746,8 +1802,33 @@ function listHTML(p, dense, title) {
     ${p.heading ? `<div class="heading">${esc(p.heading)}</div>` : ''}
     <table class="lt"><tr><th>品項</th><th>簡介</th><th>${esc(priceLabels()[0])}</th><th>${esc(priceLabels()[1])}</th></tr>${body}</table></div>${footHTML([])}</div>`;
 }
+// 空白頁：文字區、圖片區照順序往下排
+const FREE_COLS = n => n <= 1 ? 1 : n === 2 ? 2 : n === 3 ? 3 : n === 4 ? 2 : 3;
+function freeBlockHTML(B) {
+  if (B.t === 'text') {
+    if (!(B.text || '').trim()) return '';
+    const cls = `ft ${B.size || 'm'}${B.bold ? ' b' : ''}${B.box ? ' box' : ''}`;
+    return `<div class="fb ${cls}" style="text-align:${['left', 'center', 'right'].includes(B.align) ? B.align : 'left'};--ftc:${cleanColor(B.color || '#222222')}">${esc(B.text)}</div>`;
+  }
+  const ims = (B.imgs || []).filter(Boolean); if (!ims.length) return '';
+  const cols = B.cols === 'auto' || !B.cols ? FREE_COLS(B.lead ? Math.max(1, ims.length - 1) : ims.length) : Math.max(1, Math.min(4, +B.cols));
+  const fixed = B.h === 'fix', hp = Math.max(60, Math.min(950, +B.hpx || 260));
+  const cell = (im, k) => {
+    // 統一高度時，放大的第 1 張還是照原圖比例（通常是橫幅，不裁切）
+    const st = fixed && !(B.lead && k === 0 && ims.length > 1) ? `height:${hp}px` : `aspect-ratio:${(+im.w || 4)}/${(+im.h || 3)}`;
+    return `<div class="cell"><div class="im" style='${css(src(im))};${st}'></div></div>`;
+  };
+  return `<div class="fb"><div class="fi${B.fit === 'cover' && fixed ? ' cover' : ''}${B.lead && ims.length > 1 ? ' lead' : ''}" style="--fc:${cols};--fg:${Math.max(0, Math.min(40, +B.gap || 0))}px">${ims.map(cell).join('')}</div>
+    ${(B.cap || '').trim() ? `<div class="fi" style="--fc:1"><div class="cap">${esc(B.cap)}</div></div>` : ''}</div>`;
+}
+function freeHTML(p, title) {
+  const inner = (p.blocks || []).map(freeBlockHTML).join('');
+  return `<div class="page${SHEET_TIGHT ? ' tight' : ''}${specCls()}" style="${specVars()}">${bgHTML()}${seriesHTML(title)}<div class="body">
+    ${p.heading ? `<div class="heading">${esc(p.heading)}</div>` : ''}
+    ${inner || '<div class="fempty">空白頁：在左邊加入文字或圖片<br>（也可以直接 ⌘V 貼上截圖）</div>'}</div>${footHTML([])}</div>`;
+}
 let SHEET_TIGHT = false;
-const sheetHTML = sh => { SHEET_FIRST = sh.first !== false; SHEET_TIGHT = !!sh.tight; SHEET_NO = sh.no || 1; return sh.kind === 'list' ? listHTML(doc.pages[sh.idx], sh.dense, sh.title) : prodPageHTML(sh.items, sh.dense, sh.title); };
+const sheetHTML = sh => { SHEET_FIRST = sh.first !== false; SHEET_TIGHT = !!sh.tight; SHEET_NO = sh.no || 1; return sh.kind === 'list' ? (doc.pages[sh.idx].type === 'free' ? freeHTML(doc.pages[sh.idx], sh.title) : listHTML(doc.pages[sh.idx], sh.dense, sh.title)) : prodPageHTML(sh.items, sh.dense, sh.title); };
 
 // ===== 自動分頁 =====
 // 在畫面外的量測區排版，判斷內容放不放得下一頁（預覽被隱藏時也量得到）
@@ -1782,7 +1863,7 @@ function paginate() {
     if ((p.section || '').trim()) { close(); title = p.section.trim(); }
     // 手動指定「從這個產品開始新的一頁」
     else if (p.newPage) close();
-    if (p.type === 'list') {
+    if (isSolo(p)) {
       close();
       const sh = { kind: 'list', idx: i, title, first: isFirst(title), no: sheets.length + 1 };
       if (!tryFitTight(sh)) { sh.dense = true; sh.tight = true; sh.over = !tryFit(sh); }
@@ -1803,7 +1884,7 @@ function paginate() {
 
 // ===== 預覽 =====
 let sheets = [];
-function prodNo(i) { let n = 0; for (let k = 0; k <= i; k++) if (doc.pages[k].type !== 'list') n++; return n; }
+function prodNo(i) { let n = 0; for (let k = 0; k <= i; k++) if (!isSolo(doc.pages[k])) n++; return n; }
 // 預覽裡某個產品的元素
 function pvProdEl(id) {
   const i = doc.pages.findIndex(p => p.id === id); if (i < 0) return null;
@@ -1840,7 +1921,7 @@ function renderPreview() {
     const box = document.createElement('div');
     box.className = 'sheetbox'; box.dataset.n = n;
     if (z !== 'fit') box.style.maxWidth = Math.round(794 * +z) + 'px';
-    const what = sh.kind === 'list' ? '多品項清單頁'
+    const what = sh.kind === 'list' ? (doc.pages[sh.idx].type === 'free' ? '空白頁' : '多品項清單頁')
       : '產品 ' + (sh.items.length > 1 ? prodNo(sh.items[0]) + '～' + prodNo(sh.items[sh.items.length - 1]) : prodNo(sh.items[0]));
     const short = sh.nextShort ? `<span class="short">產品 ${sh.nextNo} 還差 ${sh.nextShort}px 放不進這頁，已排到下一頁（字調小一點、或減少規格列數就能放進來）</span>` : '';
     box.innerHTML = `<div class="cap">第 ${n + 1} 頁 · ${what}<b>${sh.over ? '　內容超過一頁，請刪減規格或文字' : ''}</b></div>${short}<div class="scaler"></div>`;
@@ -1899,7 +1980,7 @@ function navDragEnd(cancel) {
   if (to === from) { renderNav(); return; }
   const [p] = P.splice(from, 1); P.splice(to, 0, p);
   changed(true); renderEditor(); renderNav();
-  toast(`已把「${p.type === 'list' ? (p.heading || '清單頁') : (p.model || '產品')}」移到第 ${to + 1} 個`);
+  toast(`已把「${isSolo(p) ? soloName(p) : (p.model || '產品')}」移到第 ${to + 1} 個`);
   setTimeout(() => flashPreview(p.id), 150);
 }
 let navDragJustEnded = 0;
@@ -1926,8 +2007,22 @@ $('#nav').addEventListener('input', e => {
   renderNav(); const q = $('#navQ'); q.focus(); q.setSelectionRange(pos, pos);
 });
 // 把照片加到某個產品（拖放、貼上共用）
+// 空白頁加圖片：加到指定的圖片區；沒指定就加到最後一個圖片區，沒有圖片區就新增一個
+const FREE_MAX = 12;
+const imgDims = f => new Promise(res => { const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { res({ w: im.naturalWidth, h: im.naturalHeight }); URL.revokeObjectURL(u); }; im.onerror = () => { res({ w: 4, h: 3 }); URL.revokeObjectURL(u); }; im.src = u; });
+async function addFreeImgs(i, files, j) {
+  const p = doc.pages[i]; if (!p || p.type !== 'free') return;
+  const list = [...(files || [])].filter(f => /^image\//.test(f.type)); if (!list.length) return;
+  let B = j >= 0 ? p.blocks[j] : null;
+  if (!B || B.t !== 'imgs') { B = [...p.blocks].reverse().find(x => x.t === 'imgs' && x.imgs.length < FREE_MAX); if (!B) { B = blankFreeImgs(); p.blocks.push(B); } }
+  const room = FREE_MAX - B.imgs.length; if (room <= 0) { toast(`每個圖片區最多 ${FREE_MAX} 張，請再新增一個圖片區`); return; }
+  setStatus('圖片處理中…');
+  for (const f of list.slice(0, room)) { const d = await imgDims(f); const im = await storeImage(f, false); B.imgs.push(Object.assign(im, d)); }
+  toast(list.length > room ? `每個圖片區最多 ${FREE_MAX} 張，多的沒有加入` : `已加入 ${Math.min(list.length, room)} 張圖片`);
+  changed(true);
+}
 async function addImgsTo(i, files) {
-  const q = doc.pages[i]; if (!q || q.type === 'list') return;
+  const q = doc.pages[i]; if (q && q.type === 'free') return addFreeImgs(i, files); if (!q || isSolo(q)) return;
   const imgs = [...files].filter(f => /^image\//.test(f.type));
   if (!imgs.length) { toast('只能加入圖片檔'); return; }
   const room = MAX_IMGS - q.imgs.length;
@@ -1960,11 +2055,15 @@ document.addEventListener('drop', e => {
   if (i < 0) return;
   e.preventDefault(); addImgsTo(i, e.dataTransfer.files);
 });
+// 記住最後點到哪一張卡片（點卡片空白處也算），⌘V 貼圖就貼到那裡
+let lastSecClick = null;
+$('#ed').addEventListener('mousedown', e => { const s = e.target.closest('#ed > .sec'); if (s) lastSecClick = s; }, true);
 // 在產品卡裡按 ⌘V 貼上截圖或複製的圖片
 document.addEventListener('paste', e => {
   const files = [...(e.clipboardData && e.clipboardData.files || [])].filter(f => /^image\//.test(f.type));
   if (!files.length) return;
-  const sec = document.activeElement && document.activeElement.closest && document.activeElement.closest('#ed > .sec');
+  let sec = document.activeElement && document.activeElement.closest && document.activeElement.closest('#ed > .sec');
+  if (!sec && lastSecClick && document.body.contains(lastSecClick)) sec = lastSecClick;   // 沒點在輸入框：用最後點過的卡片
   const i = prodIdxOfSec(sec); if (i < 0) return;
   e.preventDefault(); addImgsTo(i, files);
 });
@@ -2045,7 +2144,7 @@ function dockTargetOf(el) {
   const bi = el.dataset.i; if (bi !== undefined && doc.pages[+bi]) return doc.pages[+bi].id;
   const act = el.dataset.act || '', k = el.dataset.k || '';
   // 調圖片間距：跳到第一個有多張圖片的產品
-  if (path === 'imgGapC' || path === 'imgFill' || (act === 'docset' && k !== 'pdfQuality')) { const mp = doc.pages.find(p => p.type !== 'list' && (p.imgs || []).length > 1); if (mp) return mp.id; return 'firstprod'; }
+  if (path === 'imgGapC' || path === 'imgFill' || (act === 'docset' && k !== 'pdfQuality')) { const mp = doc.pages.find(p => !isSolo(p) && (p.imgs || []).length > 1); if (mp) return mp.id; return 'firstprod'; }
   // 某一張背景圖：跳到第一個用到它的頁面（頁尾類的捲到下面）
   const bs = /^bg\.sets\.(\d+)\./.exec(path);
   const sn = bs ? +bs[1] : (['bgs', 'bgSel', 'bgSetDel'].includes(act) || el.dataset.act === 'bgImg') && el.dataset.n !== undefined ? +el.dataset.n : -1;
@@ -2066,7 +2165,7 @@ function pvAnchorFrom(el) {
   let id = null;
   const sec = el.closest('#ed > .sec'); const sk = sec && sec.dataset.sk;
   if (sk && sk.startsWith('p:')) id = sk.slice(2);
-  else { const t = dockTargetOf(el); if (t === 'firstprod') { const fp = doc.pages.find(p => p.type !== 'list'); id = fp && fp.id; } else if (t && doc.pages.some(p => p.id === t)) id = t; }
+  else { const t = dockTargetOf(el); if (t === 'firstprod') { const fp = doc.pages.find(p => !isSolo(p)); id = fp && fp.id; } else if (t && doc.pages.some(p => p.id === t)) id = t; }
   if (!id) { pvAnchor = null; return; }
   const fresh = !pvAnchor || pvAnchor.id !== id;
   pvAnchor = { id, t: Date.now() };
@@ -2183,7 +2282,7 @@ function renderEditor() {
     : '<p class="hint">標題已隱藏，每頁上方會多出空間放產品。</p>'}</div>`;
   const S = doc.specStyle;
   const sseg = (k, opts) => `<div class="segs">${opts.map(([v, t]) => `<button class="${String(S[k]) === v ? 'on' : ''}" data-act="ss" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
-  const refP = specRefProduct(), prods = doc.pages.filter(p => p.type !== 'list' && filledRows(p).length);
+  const refP = specRefProduct(), prods = doc.pages.filter(p => !isSolo(p) && filledRows(p).length);
   const orderBox = `<div class="tsg">規格項目順序</div>
     <p class="hint" style="margin:4px 0">讓每個產品的同一種規格（例如電池、重量）排在同一個位置，比較好對照。</p>
     <label class="f">照哪個產品的順序</label>
@@ -2293,8 +2392,8 @@ function renderEditor() {
       ${B.wm !== 'none' ? `<label class="f">濃淡</label>${range('wmOpacity', 2, 25, '%')}` : ''}
       ${B.wm === 'logo' ? '<p class="hint">使用「整份設定」裡的頁尾標誌。</p>' : ''}</div>
   </div>`;
-  const LAY_OPTS = [['grid', '平均排列'], ['stack', '上下直排'], ['row', '一排並列'], ['main', '主圖＋小圖']];
-  const layIcon = v => `<span class="li li-${v}"><i></i><i></i><i></i></span>`;
+  const LAY_OPTS = LAY_NAMES;
+  const layIcon = v => `<span class="li li-${v}">${'<i></i>'.repeat(v === 'grid3' ? 6 : 3)}</span>`;
   const isec = `<div class="sec"><h2>產品圖片</h2>
     <label class="f">多張圖片的排列方式（全部產品）</label>
     <div class="lays">${LAY_OPTS.map(([v, t]) => `<button class="${(doc.imgLayout || 'grid') === v ? 'on' : ''}" data-act="imgLayout" data-v="${v}">${layIcon(v)}${t}</button>`).join('')}</div>
@@ -2392,13 +2491,48 @@ function renderEditor() {
     const pn = pageOf(i);
     const selBox = `<span data-pid="${esc(p.id)}" hidden></span>`;
     const pageTag = pn ? `<span class="tag">第 ${pn} 頁</span>` : '';
-    const breakBtn = p.type === 'list' ? '' : `<button class="btn sm${p.newPage ? ' main' : ''}" data-act="newPage" data-i="${i}" title="從這個產品開始新的一頁">${p.newPage ? '✓ 新頁開頭' : '⤓ 另起新頁'}</button>`;
+    const breakBtn = isSolo(p) ? '' : `<button class="btn sm${p.newPage ? ' main' : ''}" data-act="newPage" data-i="${i}" title="從這個產品開始新的一頁">${p.newPage ? '✓ 新頁開頭' : '⤓ 另起新頁'}</button>`;
     const tools = `<span class="tools">${breakBtn}
       <button class="btn sm" data-act="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="上移">↑</button>
       <button class="btn sm" data-act="down" data-i="${i}" ${i === doc.pages.length - 1 ? 'disabled' : ''} aria-label="下移">↓</button>
       <button class="btn sm" data-act="dupPage" data-i="${i}">複製</button>
       <button class="btn sm danger" data-act="delPage" data-i="${i}">刪除</button></span>`;
-    if (p.type === 'list') {
+    if (p.type === 'free') {
+      const sz = [['s', '小'], ['m', '中'], ['l', '大'], ['xl', '特大'], ['xxl', '標題']];
+      const seg = (j, k, opts, cur) => `<div class="segs">${opts.map(([v, t]) => `<button class="${String(cur) === v ? 'on' : ''}" data-act="fbSet" data-i="${i}" data-j="${j}" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
+      const blk = (B, j) => {
+        const n = p.blocks.length;
+        const tools = `<span class="tools"><button class="btn sm" data-act="fbUp" data-i="${i}" data-j="${j}" ${j === 0 ? 'disabled' : ''} aria-label="上移">↑</button>
+          <button class="btn sm" data-act="fbDown" data-i="${i}" data-j="${j}" ${j === n - 1 ? 'disabled' : ''} aria-label="下移">↓</button>
+          <button class="btn sm danger" data-act="fbDel" data-i="${i}" data-j="${j}">刪除</button></span>`;
+        if (B.t === 'text') return `<div class="fblk"><div class="hd"><b>✎ 文字</b>${tools}</div>
+          <textarea class="t" data-path="pages.${i}.blocks.${j}.text" placeholder="輸入任何文字：公告、說明、促銷內容…（可多行）">${esc(B.text || '')}</textarea>
+          <label class="f">字的大小</label>${seg(j, 'size', sz, B.size || 'm')}
+          <label class="f">對齊</label>${seg(j, 'align', [['left', '靠左'], ['center', '置中'], ['right', '靠右']], B.align || 'left')}
+          <label class="f">樣式</label><div class="segs"><button class="${B.bold ? 'on' : ''}" data-act="fbSet" data-i="${i}" data-j="${j}" data-k="bold" data-v="${B.bold ? '' : '1'}">粗體</button><button class="${B.box ? 'on' : ''}" data-act="fbSet" data-i="${i}" data-j="${j}" data-k="box" data-v="${B.box ? '' : '1'}">淡色底框</button>
+            <label class="cpick" title="文字顏色"><input type="color" data-path="pages.${i}.blocks.${j}.color" value="${cleanColor(B.color || '#222222')}">文字顏色</label></div></div>`;
+        const ims = B.imgs || [];
+        return `<div class="fblk"><div class="hd"><b>▣ 圖片</b><span>${ims.length} / ${FREE_MAX} 張</span>${tools}</div>
+          <div class="imgs">${ims.map((im, k) => `<div class="thumb" style='${css(src(im))}'>${k ? `<button class="mv" data-act="fbImgLeft" data-i="${i}" data-j="${j}" data-k="${k}" aria-label="往前移">←</button>` : ''}<button data-act="fbImgDel" data-i="${i}" data-j="${j}" data-k="${k}" aria-label="移除圖片">×</button></div>`).join('')}
+            ${ims.length < FREE_MAX ? `<label class="addimg">＋ 上傳圖片<input type="file" accept="image/*" multiple data-act="fbImg" data-i="${i}" data-j="${j}"></label>` : ''}</div>
+          ${ims.length ? `<label class="f">每排幾張</label>${seg(j, 'cols', [['auto', '自動'], ['1', '1 張'], ['2', '2 張'], ['3', '3 張'], ['4', '4 張']], B.cols || 'auto')}
+          ${ims.length > 1 ? `<label class="chk"><input type="checkbox" data-path="pages.${i}.blocks.${j}.lead" ${B.lead ? 'checked' : ''}>第 1 張放大（自己佔一整排）</label>` : ''}
+          <label class="f">圖片高度</label>${seg(j, 'h', [['auto', '照原圖比例'], ['fix', '統一高度']], B.h || 'auto')}
+          ${B.h === 'fix' ? `<div class="rng"><input type="range" min="60" max="950" step="10" data-path="pages.${i}.blocks.${j}.hpx" data-rvk="fh${i}_${j}" value="${esc(B.hpx || 260)}" aria-label="圖片高度"><span data-rv="fh${i}_${j}" data-unit="px" style="width:62px">${esc(B.hpx || 260)}px</span></div>
+          <label class="f">圖片放進框裡的方式</label>${seg(j, 'fit', [['contain', '完整顯示（不裁切）'], ['cover', '裁切填滿']], B.fit || 'contain')}` : ''}
+          <label class="f">圖片間距</label><div class="rng"><input type="range" min="0" max="40" step="1" data-path="pages.${i}.blocks.${j}.gap" data-rvk="fg${i}_${j}" value="${esc(B.gap ?? 8)}" aria-label="圖片間距"><span data-rv="fg${i}_${j}" data-unit="px" style="width:62px">${esc(B.gap ?? 8)}px</span></div>
+          ${field('圖片下方說明（選填）', `pages.${i}.blocks.${j}.cap`, B.cap || '', { ph: '例：實際顏色以實品為準' })}` : '<p class="hint" style="margin:6px 0 0">點一下這張卡片，再按 ⌘V 就能直接貼上截圖或複製的圖片。</p>'}</div>`;
+      };
+      return `<div class="sec"><h2>${selBox}空白頁 <span class="sum">${esc(p.heading || '自由排版')}</span>${pageTag}${tools}</h2>
+        ${field('頁面小標題（可留白）', `pages.${i}.heading`, p.heading, { ph: '例：新品預告、購買須知' })}
+        ${field('從這頁開始換系列標題（選填）', `pages.${i}.section`, p.section || '', { ph: '例：配件系列' })}
+        <label class="f">內容（由上往下排）</label>
+        ${(p.blocks || []).map(blk).join('') || '<p class="hint">還沒有內容，用下面的按鈕加入文字或圖片。</p>'}
+        <div class="fadd"><button class="btn" data-act="fbAdd" data-i="${i}" data-v="text">＋ 文字</button><button class="btn" data-act="fbAdd" data-i="${i}" data-v="imgs">＋ 圖片</button></div>
+        <p class="hint">這一頁不放產品，背景、頁尾跟其他頁一樣。點一下這張卡片再按 ⌘V，可以直接貼上截圖或複製的圖片。</p>
+        <p class="warn" data-warn="${i}"></p></div>`;
+    }
+    if (isSolo(p)) {
       const rows = p.rows.map((r, j) => `<div class="lrow"><div class="hd">品項 ${j + 1}<span class="tools">
           <button class="btn sm" data-act="rowUp" data-i="${i}" data-j="${j}" ${j === 0 ? 'disabled' : ''} aria-label="上移">↑</button>
           <button class="btn sm danger" data-act="rowDel" data-i="${i}" data-j="${j}">刪除</button></span></div>
@@ -2438,8 +2572,13 @@ function renderEditor() {
       <label class="f">產品圖片（最多 ${MAX_IMGS} 張，第 1 張是主圖）</label><div class="imgs">
         ${p.imgs.map((im, j) => `<div class="thumb" data-src="${esc(src(im))}" style='${css(shown(im))}'>${j ? `<button class="mv" data-act="imgLeft" data-i="${i}" data-j="${j}" aria-label="往前移">←</button>` : '<span class="main">主圖</span>'}<button data-act="imgDel" data-i="${i}" data-j="${j}" aria-label="移除圖片">×</button></div>`).join('')}
         ${p.imgs.length < MAX_IMGS ? `<label class="addimg">＋ 上傳圖片<input type="file" accept="image/*" multiple data-act="img" data-i="${i}"></label>` : ''}</div>
+      ${p.imgs.length ? `<label class="f">這個產品的圖片大小</label>
+      <div class="segs segw"><button class="${!p.imgSize ? 'on' : ''}" data-act="pimgSize" data-i="${i}" data-v="">跟整份一樣</button><button class="${p.imgSize === 'w' ? 'on' : ''}" data-act="pimgSize" data-i="${i}" data-v="w">自訂寬度</button><button class="${p.imgSize === 'top' ? 'on' : ''}" data-act="pimgSize" data-i="${i}" data-v="top">整張寬（圖在上、規格在下）</button></div>
+      ${p.imgSize === 'w' ? `<div class="rng"><input type="range" min="15" max="75" step="1" data-path="pages.${i}.imgWPct" data-rvk="pw${i}" value="${esc(p.imgWPct || 40)}" aria-label="這個產品的圖片欄寬度"><span data-rv="pw${i}" style="width:56px">${esc(p.imgWPct || 40)}%</span></div>
+      <p class="hint" style="margin:4px 0 0">只有這個產品的圖片欄變寬，規格欄會跟著變窄。</p>` : ''}
+      ${doc.imgCol === 'top' && p.imgSize ? '<p class="hint" style="margin:4px 0 0">整份已經設成「整張寬（圖在上）」，這裡的設定暫時不會生效。</p>' : ''}` : ''}
       ${p.imgs.length > 1 ? `<label class="f">這個產品的圖片排列</label>
-      <select class="t" data-path="pages.${i}.imgLayout">${[['inherit', '跟隨整份設定'], ['grid', '平均排列'], ['stack', '上下直排'], ['row', '一排並列'], ['main', '主圖＋小圖']]
+      <select class="t" data-path="pages.${i}.imgLayout">${[['inherit', '跟隨整份設定'], ...LAY_NAMES]
         .map(([v, t]) => `<option value="${v}" ${(p.imgLayout || 'inherit') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <label class="f">這個產品的圖片間距</label>
       <div class="segs segw"><button class="${!p.imgGap ? 'on' : ''}" data-act="pgap" data-i="${i}" data-v="">跟整份一樣（${imgGapPx(p.imgs.length)}px）</button><button class="${p.imgGap === 'c' ? 'on' : ''}" data-act="pgap" data-i="${i}" data-v="c">統一自訂</button><button class="${p.imgGap === 'each' ? 'on' : ''}" data-act="pgap" data-i="${i}" data-v="each">每張分開調</button></div>
@@ -2475,6 +2614,7 @@ function renderEditor() {
   const org = `<div class="sec" data-sk="s:org"><h2>頁面排列<span class="tag">共 ${sheets.length} 頁</span></h2><div id="orgBody">${orgHTML()}</div></div>`;
   const bar = `<div class="secbar"><button class="btn sm" data-act="secAll" data-v="1">全部展開</button><button class="btn sm" data-act="secAll" data-v="0">全部收合</button><span class="hint" style="margin:0">點標題列可以展開／收合</span></div>`;
   ed.innerHTML = bar + g + org + pages + `<div class="addpage"><button class="btn" data-act="addSingle">＋ 新增產品</button><button class="btn" data-act="addList">＋ 新增多品項清單頁</button>
+    <button class="btn wide" data-act="addFree">＋ 新增空白頁（自由貼圖片、打字）</button>
     <button class="btn wide" data-act="importOpen">⇩ 從其他價格表匯入產品</button></div>`;
   decorateSecs();
   requestAnimationFrame(growAllSpecs);   // 規格內容框依字數調整高度
@@ -2483,6 +2623,7 @@ function renderEditor() {
 }
 // ===== 手動調整商品放在哪一頁 =====
 const selIds = new Set();   // 勾選的商品（不存檔）
+const freeThumb = p => { for (const B of (p.blocks || [])) if (B.t === 'imgs' && B.imgs[0]) return src(B.imgs[0]); return ''; };
 function pageOf(i) { const n = sheets.findIndex(sh => sh.kind === 'list' ? sh.idx === i : sh.items.includes(i)); return n < 0 ? 0 : n + 1; }
 function sheetIds(sh) { return (sh.kind === 'list' ? [sh.idx] : sh.items).map(i => doc.pages[i].id); }
 // 頁面排列：每頁一個方框，點產品選取，再按「放到這頁」或「開新的一頁」
@@ -2490,8 +2631,8 @@ function orgHTML() {
   const n = doc.pages.filter(p => selIds.has(p.id)).length;
   const chip = i => {
     const p = doc.pages[i], on = selIds.has(p.id);
-    const th = p.type === 'list' ? '<span class="cth li">≡</span>' : (p.imgs[0] ? `<span class="cth" style='${css(shown(p.imgs[0]))}'></span>` : '<span class="cth"></span>');
-    const name = p.type === 'list' ? (p.heading || '清單頁') : (p.model || '產品 ' + prodNo(i));
+    const th = p.type === "list" ? '<span class="cth li">≡</span>' : p.type === 'free' ? `<span class="cth li"${freeThumb(p) ? ` style='${css(freeThumb(p))}'` : ''}>${freeThumb(p) ? '' : '✎'}</span>` : (p.imgs[0] ? `<span class="cth" style='${css(shown(p.imgs[0]))}'></span>` : '<span class="cth"></span>');
+    const name = isSolo(p) ? soloName(p) : (p.model || '產品 ' + prodNo(i));
     return `<button class="chip${on ? ' on' : ''}" data-act="chip" data-id="${esc(p.id)}">${on ? '<i>✓</i>' : ''}${th}<span>${esc(name)}</span></button>`;
   };
   const slot = (k, label) => n ? `<button class="oslot" data-act="moveTo" data-v="n:${k}">＋ ${label}</button>` : '';
@@ -2560,11 +2701,11 @@ function renderNav() {
   nav.innerHTML = `<input class="nq" id="navQ" placeholder="🔍 搜尋產品…" value="${esc(navQuery)}" aria-label="搜尋產品">
     <h5>設定</h5>${secs.map(s => `<a data-go="${esc(s.dataset.sk)}" class="${curId === s.dataset.sk ? 'on' : ''}">${esc((s.querySelector('h2').firstChild.textContent || '').trim())}</a>`).join('')}
     <h5>產品（${doc.pages.length}）</h5>${prods.map(({ p, i }) => {
-      const th = p.type === 'list' ? '' : (p.imgs[0] ? css(shown(p.imgs[0])) : '');
-      const nm = p.type === 'list' ? (p.heading || '清單頁') : (p.model || '產品 ' + prodNo(i));
+      const th = p.type === "list" ? '' : p.type === 'free' ? css(freeThumb(p)) : (p.imgs[0] ? css(shown(p.imgs[0])) : '');
+      const nm = isSolo(p) ? soloName(p) : (p.model || '產品 ' + prodNo(i));
       return `<a data-go="p:${esc(p.id)}" data-ni="${i}" class="${curId === 'p:' + p.id ? 'on' : ''}"><span class="ngrip" title="按住拖曳，調整產品順序" aria-hidden="true">⋮⋮</span><span class="nth" style='${th}'></span><span class="nn">${esc(nm)}</span><span class="np">${pageOf(i) ? 'P' + pageOf(i) : ''}</span></a>`;
     }).join('') || '<p class="nhint">找不到符合的產品</p>'}
-    <div class="navadd"><button class="btn sm main" data-navadd="addSingle">＋ 新增產品</button><button class="btn sm" data-navadd="addList">＋ 清單頁</button></div>
+    <div class="navadd"><button class="btn sm main" data-navadd="addSingle">＋ 新增產品</button><button class="btn sm" data-navadd="addList">＋ 清單頁</button><button class="btn sm" data-navadd="addFree">＋ 空白頁</button></div>
     <p class="nhint">小技巧：按住產品往上或往下拖，可以調整順序。點右邊預覽裡的產品，也會跳到它的編輯區。</p>`;
   nav.scrollTop = keepScroll;
 }
@@ -2612,7 +2753,7 @@ function moveSelected(target) {
   moving.forEach(p => { p.newPage = false; });
   if (kind === 'n') {
     moving[0].newPage = true;                              // 新的一頁從第一個移過去的產品開始；後面的產品放得下會自動遞補進來
-    if (k === -1 && rest[0] && rest[0].type !== 'list') rest[0].newPage = true;   // 放最前面：原本的第一頁還是自己一頁
+    if (k === -1 && rest[0] && !isSolo(rest[0])) rest[0].newPage = true;   // 放最前面：原本的第一頁還是自己一頁
   }
   rest.splice(at, 0, ...moving);
   doc.pages.splice(0, doc.pages.length, ...rest);
@@ -2916,6 +3057,8 @@ $('#ed').addEventListener('change', async e => {
       const room = MAX_TITLE_IMGS - T.imgs.length;
       for (const one of [...t.files].slice(0, room)) T.imgs.push(await storeImage(one, true));
       if (t.files.length > room) toast(`標題圖片最多 ${MAX_TITLE_IMGS} 張，多的沒有加入`);
+    } else if (act === 'fbImg') {
+      await addFreeImgs(i, t.files, j); t.value = ''; return;
     } else if (act === 'img') {
       // 產品圖可以一次選多張，超過上限的不加
       const room = MAX_IMGS - doc.pages[i].imgs.length;
@@ -3003,6 +3146,15 @@ $('#ed').addEventListener('click', e => {
     case 'delPage': if (!confirmTwice(b, 'p' + P[i].id)) return; P.splice(i, 1); if (!P.length) P.push(blankSingle()); break;
     case 'addSingle': { const np = blankSingle(); P.push(np); setSec('p:' + np.id, true); break; }   // 新增的產品自動展開
     case 'addList': { const np = blankListPage(); P.push(np); setSec('p:' + np.id, true); break; }
+    case 'addFree': { const np = blankFreePage(); P.push(np); setSec('p:' + np.id, true); break; }
+    // 空白頁的文字區／圖片區
+    case 'fbAdd': P[i].blocks.push(b.dataset.v === 'imgs' ? blankFreeImgs() : blankFreeText()); break;
+    case 'fbUp': swap(P[i].blocks, j, j - 1); break;
+    case 'fbDown': swap(P[i].blocks, j, j + 1); break;
+    case 'fbDel': { const B = P[i].blocks[j]; if (B && ((B.t === 'text' && (B.text || '').trim()) || (B.t === 'imgs' && B.imgs.length)) && !confirmTwice(b, 'fb' + P[i].id + j)) return; P[i].blocks.splice(j, 1); break; }
+    case 'fbSet': { const B = P[i].blocks[j], k = b.dataset.k, v = b.dataset.v; if (!B) return; B[k] = (k === 'bold' || k === 'box') ? v === '1' : v; break; }
+    case 'fbImgDel': P[i].blocks[j].imgs.splice(+b.dataset.k, 1); break;
+    case 'fbImgLeft': { const k = +b.dataset.k; swap(P[i].blocks[j].imgs, k, k - 1); break; }
     case 'specMode': {   // 切換「逐列輸入／整段貼上」
       const q = P[i];
       if (b.dataset.v === 'bulk') { specBulk[q.id] = { text: specsToText(q.specs) }; renderEditor(); setTimeout(() => { const ta = document.querySelector(`[data-bulk="${i}"]`); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 0); }
@@ -3044,7 +3196,7 @@ $('#ed').addEventListener('click', e => {
     }
     case 'catOrderAll': {
       let c = 0;
-      P.forEach(q => { const C = catById(catOf(q)); if (!C || q.type === 'list') return; const b0 = JSON.stringify(q.specs); q.specs = orderByCat(q.specs, C.id); delete q.moved; if (JSON.stringify(q.specs) !== b0) c++; });
+      P.forEach(q => { const C = catById(catOf(q)); if (!C || isSolo(q)) return; const b0 = JSON.stringify(q.specs); q.specs = orderByCat(q.specs, C.id); delete q.moved; if (JSON.stringify(q.specs) !== b0) c++; });
       toast(c ? `已把 ${c} 個產品照各自分類的邏輯排好` : '全部產品都已經是分類的排列順序');
       setTimeout(() => fitAll(false), 0); break;
     }
@@ -3063,12 +3215,13 @@ $('#ed').addEventListener('click', e => {
     case 'specOrderAll': {
       if (!specRefProduct()) { toast('還沒有填規格的產品可以當參考'); return; }
       // 每個產品照它同分類的參考產品排
-      let c = 0; P.forEach(q => { if (q.type !== 'list' && orderProductSpecs(q, specRefFor(q))) c++; });
+      let c = 0; P.forEach(q => { if (!isSolo(q) && orderProductSpecs(q, specRefFor(q))) c++; });
       P.forEach(q => { delete q.moved; });   // 全部改回跟參考產品對齊
       toast(c ? `已把 ${c} 個產品照同分類參考產品的順序排好，印出的列也會對齊` : '全部產品都已跟同分類的參考產品對齊');
       setTimeout(() => fitAll(false), 0); break;
     }
     case 'imgDel': P[i].imgs.splice(j, 1); break;
+    case 'pimgSize': P[i].imgSize = b.dataset.v; if (b.dataset.v === 'w' && !P[i].imgWPct) P[i].imgWPct = String(Math.min(75, Math.round(parseFloat(colWidth()) || 30) + 12)); break;
     case 'imgLeft': swap(P[i].imgs, j, j - 1); break;
     case 'rowAdd': P[i].rows.push(blankRow()); break;
     case 'rowDel': P[i].rows.splice(j, 1); break;
@@ -3464,7 +3617,7 @@ const fitRun = { busy: false, done: 0, total: 0, msg: '' };
 async function fitAll(force) {
   const n = targetN();
   if (!n || !sample || fitRun.busy) return;
-  const todo = doc.pages.filter(p => p.type !== 'list').filter(p => {
+  const todo = doc.pages.filter(p => !isSolo(p)).filter(p => {
     const F = fitInfo(p), st = F.state, f = p.fit && p.fit[n], cid = catOf(p);
     const triedNow = F.waiting && f && cid && f.cat === cid + ':' + CAT_RULE_VER;   // 已照目前規則整理過：不再自動重叫（預覽仍照段落顯示）
     return force ? filledRows(p).length && filledRows(p).length !== n : (!triedNow && (st === 'auto' || st === 'few' || fitStale(p, n)));
@@ -3559,7 +3712,8 @@ ${rows.map(r => r[0] + '：' + r[1]).join('\n')}`, { modelTier: 'default' });
 // 每份價格表就是一個版本（例如不同月份）。這裡可以挑選另一份的產品，複製到目前這份。
 const imp = { open: false, srcId: null, src: null, picked: new Set(), loading: false, msg: '', pos: 'end', useTitle: true };
 function itemLabel(p) {
-  if (p.type === 'list') {
+  if (p.type === 'free') return { nm: '空白頁' + (p.heading ? '：' + p.heading : ''), sub: `${(p.blocks || []).length} 個區塊`, img: null };
+  if (isSolo(p)) {
     const n = p.rows.filter(r => r.name || r.p1 || r.p2).length;
     return { nm: '清單頁' + (p.heading ? '：' + p.heading : ''), sub: `${n} 個品項`, img: null };
   }
@@ -3585,7 +3739,7 @@ function renderImport() {
           <span style="display:flex;gap:6px"><button class="btn sm" data-imp="all">全選</button><button class="btn sm" data-imp="none">全不選</button></span></div>
         <ul class="ilist">${items.map((p, k) => { const L = itemLabel(p); return `<li><label>
           <input type="checkbox" data-imp="pick" data-k="${k}" ${imp.picked.has(k) ? 'checked' : ''}>
-          ${p.type === 'list' ? '' : `<span class="im" style='${L.img ? css(L.img) : ''}'></span>`}
+          ${isSolo(p) ? '' : `<span class="im" style='${L.img ? css(L.img) : ''}'></span>`}
           <span><div class="nm">${esc(L.nm)}</div><div class="sub">${esc(L.sub)}</div></span></label></li>`; }).join('')}</ul>
         <label class="f">匯入位置</label>
         <div class="segs"><button class="${imp.pos === 'end' ? 'on' : ''}" data-imp="pos" data-v="end">加在最後面</button><button class="${imp.pos === 'start' ? 'on' : ''}" data-imp="pos" data-v="start">加在最前面</button></div>
@@ -3737,7 +3891,7 @@ function normalize(d) {
   if (!Array.isArray(d.titleStyle.imgs)) d.titleStyle.imgs = [];
   d.specStyle = Object.assign(defaultSS(), d.specStyle || {});
   // 濃縮結果的比對碼換成新版（不看順序），之後只調整規格順序不會讓濃縮結果失效
-  (d.pages || []).forEach(q => { if (q.type === 'list' || !q.fit || !Array.isArray(q.specs)) return;
+  (d.pages || []).forEach(q => { if (isSolo(q) || !q.fit || !Array.isArray(q.specs)) return;
     const fr = q.specs.filter(r => r && (r[0] || '').trim() && (r[1] || '').trim());
     Object.values(q.fit).forEach(f => { if (f && f.hash === rowsHash(fr)) f.hash = fitHash(fr); }); });
   // 修正：之前按「圖片間距」等按鈕時，圖片欄寬度可能被誤改成不認得的值，改回「中」
@@ -3755,7 +3909,9 @@ function normalize(d) {
   } else d.bg.sets = d.bg.sets.map(S => Object.assign(defaultBgSet(), S));
   d.bg.sets.forEach(S => { if (!S.fadeType || S.fadeType === 'auto') S.fadeType = S.fade === 'hard' ? 'none' : 'auto'; });
   d.bg.image = null;   // 舊欄位不再使用
-  d.pages = (d.pages || []).map(p => p.type === 'list'
+  d.pages = (d.pages || []).map(p => p.type === 'free'
+    ? Object.assign(blankFreePage(), p, { imgs: [], specs: [], rows: [], blocks: (p.blocks || []).map(B => B && B.t === 'imgs' ? Object.assign(blankFreeImgs(), B, { imgs: (B.imgs || []).filter(Boolean) }) : Object.assign(blankFreeText(), B || {})) })
+    : isSolo(p)
     ? Object.assign(blankListPage(), p, { rows: (p.rows || []).map(r => Object.assign(blankRow(), r)) })
     : Object.assign(blankSingle(), p, { imgs: p.imgs || [], specs: p.specs || [] }));
   if (!d.pages.length) d.pages.push(blankSingle());
