@@ -132,6 +132,11 @@ textarea.t{min-height:70px;resize:vertical}
 .lrow .hd .tools{margin-left:auto;display:flex;gap:4px}
 .addpage{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 30px}.addpage .wide{grid-column:1/-1}
 /* 匯入視窗 */
+/* 背景圖：怎麼選的引導、進階收合 */
+.guide{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin:4px 0 10px;font-size:12.5px;line-height:1.6;color:var(--sub);background:var(--field)}
+.guide b{color:var(--ink)}.guide .btn{margin-left:4px}
+details.bgadv{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+details.bgadv>summary{cursor:pointer;font-size:13px;font-weight:700;padding:6px 0;color:var(--ink)}
 .dlg{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px}
 .dlg .box{background:var(--panel);color:var(--ink);border-radius:12px;width:min(560px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .dlg .hd{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
@@ -414,6 +419,11 @@ select.t{cursor:pointer}
 .page .foot .note{color:#D7261E;font-size:12.5px;white-space:pre-line;line-height:1.5}
 .page .foot .logo{height:34px;max-width:200px;background:right bottom/contain no-repeat;flex:none;width:170px}
 .page .foot .fl{min-width:0;display:flex;flex-direction:column;gap:3px}
+/* 頁尾 QR Code */
+.page .foot .fqr{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;margin-left:auto}
+.page .foot .fqr .qr{width:62px;height:62px;background:center/contain no-repeat;image-rendering:pixelated}
+.page .foot .fqr .qr.wait{background:repeating-linear-gradient(45deg,#eee 0 4px,#fff 4px 8px)}
+.page .foot .fqr span{font-size:9.5px;color:#555;white-space:nowrap}
 .page .foot .fr{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .page .foot .fmeta{font-size:11px;color:#555}
 .page .foot .finfo{font-size:11px;color:#333}
@@ -510,6 +520,12 @@ body.dockopen .ed{padding-bottom:50vh}
 .nav a .nn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .nav a .np{font-size:11px;color:var(--sub);flex:none}
 .nav .navadd{display:flex;gap:6px;margin:8px 2px 4px}
+.nav .navadd{flex-wrap:wrap}.nav .navadd .btn.main{flex-basis:100%}   /* 三顆新增按鈕：「新增產品」一整排，其他兩顆並排 */
+.nav .ntags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 2px 2px}
+.nav .ntags button{border:1px solid var(--line);background:var(--field);border-radius:999px;padding:3px 9px;font-size:12px;color:var(--ink)}
+.nav .ntags button[style]{border-color:var(--tc);color:var(--tc)}
+.nav .ntags button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.nav .ntags button[style].on{background:var(--tc);border-color:var(--tc)}
 .nav .navadd .btn{flex:1;justify-content:center;white-space:nowrap}
 .nav a .ngrip{flex:none;width:12px;margin-left:-2px;color:#b3b9c4;font-size:12px;letter-spacing:-3px;cursor:grab;touch-action:none;user-select:none}
 .nav a:hover .ngrip{color:var(--sub)}
@@ -742,7 +758,27 @@ function priceText(p) {
   return `${l1} ${p.p1 || '未定'}　${l2} ${p.p2 || '未定'}`;
 }
 let PAGE_TOTAL = 1;   // 總頁數（頁碼用）
-const defaultFooter = () => ({ company: '', phone: '', line: '', web: '', addr: '', eff: '', tax: '', disclaimer: '', pageNo: 'off', legend: 'on', eolShade: 'on' });
+const defaultFooter = () => ({ company: '', phone: '', line: '', web: '', addr: '', eff: '', tax: '', disclaimer: '', pageNo: 'off', legend: 'on', eolShade: 'on', qr: '', qrLabel: '', qrPages: 'all' });
+// QR Code：用 qrcode-generator 產生（第一次用到才載入），做好的圖存起來重複用
+const qrCache = new Map(); let qrLoading = null;
+function ensureQr() {
+  if (window.qrcode) return Promise.resolve(true);
+  if (!qrLoading) qrLoading = new Promise(ok => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = () => ok(true); sc.onerror = () => { qrLoading = null; ok(false); }; document.head.appendChild(sc); });
+  return qrLoading;
+}
+function qrURL(text) {
+  if (qrCache.has(text)) return qrCache.get(text);
+  if (!window.qrcode) { ensureQr().then(ok => { if (ok) renderPreview(); }); return ''; }
+  try { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'M'); q.addData(text); q.make(); const u = q.createDataURL(8, 2); qrCache.set(text, u); return u; }
+  catch (e) { return ''; }
+}
+function qrBlock(F) {
+  const t = (F.qr || '').trim(); if (!t) return '';
+  if (F.qrPages === 'first' && SHEET_NO !== 1) return '';
+  if (F.qrPages === 'last' && SHEET_NO !== PAGE_TOTAL) return '';
+  const u = qrURL(t);
+  return `<div class="fqr"><div class="qr${u ? '' : ' wait'}" style='${u ? css(u) : ''}'></div>${(F.qrLabel || '').trim() ? `<span>${esc(F.qrLabel)}</span>` : ''}</div>`;
+}
 function footHTML(items) {
   const logo = doc.logo ? src(doc.logo) : LOGO, F = Object.assign(defaultFooter(), doc.footer || {});
   // 這一頁用到的標記 → 標記說明（像原廠價格表的「新＝新品」）
@@ -752,7 +788,7 @@ function footHTML(items) {
   const info = [F.company && `<b>${esc(F.company)}</b>`, F.phone && `電話 ${esc(F.phone)}`, F.line && `LINE ${esc(F.line)}`, F.web && esc(F.web), F.addr && esc(F.addr)].filter(Boolean).join('　｜　');
   const pn = F.pageNo === 'on' ? `<div class="pno">第 ${SHEET_NO} 頁／共 ${PAGE_TOTAL} 頁</div>` : '';
   return `<div class="foot"><div class="fl">${doc.note ? `<div class="note">${esc(doc.note)}</div>` : ''}${meta ? `<div class="fmeta">${meta}</div>` : ''}${legend ? `<div class="flegend">${legend}</div>` : ''}${info ? `<div class="finfo">${info}</div>` : ''}</div>
-    <div class="fr"><div class="logo" style='${css(logo)}'></div>${pn}</div></div>`;
+    ${qrBlock(F)}<div class="fr"><div class="logo" style='${css(logo)}'></div>${pn}</div></div>`;
 }
 // ===== 規格樣式：用主色算出表頭字色、項目字色、淡色底 =====
 const rgbOf = h => { const c = cleanColor(h); return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); };
@@ -947,7 +983,24 @@ function titlePages(t) {
   };
 }   // 目前排的這頁是不是這個系列的第一頁
 let SHEET_NO = 1;   // 目前排的這頁是第幾頁（用來套用「指定頁面」的標題設定）
-const pageOvOf = no => ((doc.titleStyle || {}).pageOv || {})[no] || {};
+// 各頁自訂的標題／背景：記在「這頁第一個產品」身上（鍵＝a_產品編號），產品移到哪一頁，設定就跟到哪一頁
+// 舊資料用頁碼當鍵的，照舊有效；下次修改那頁時自動改成跟著產品
+let SHEET_IDS = null;   // 目前排的這頁有哪些項目（編號）
+const sheetIdsOfNo = no => (+no === SHEET_NO && SHEET_IDS) ? SHEET_IDS : (sheets[+no - 1] ? sheetIds(sheets[+no - 1]) : []);
+function ovKey(no) {
+  const all = (doc.titleStyle || {}).pageOv || {};
+  for (const id of sheetIdsOfNo(no)) if (all['a_' + id]) return 'a_' + id;
+  return all[no] ? String(no) : null;
+}
+const pageOvOf = no => { const k = ovKey(no); return k ? doc.titleStyle.pageOv[k] : {}; };
+// 要修改某頁的設定：拿到（或建立）那頁的設定，順便把舊的頁碼鍵改成跟著產品
+function ovFor(no) {
+  const T = doc.titleStyle; T.pageOv = T.pageOv || {};
+  const ids = sheetIdsOfNo(no); let k = ovKey(no);
+  if (k && /^\d+$/.test(k) && ids[0]) { const nk = 'a_' + ids[0]; T.pageOv[nk] = T.pageOv[k]; delete T.pageOv[k]; k = nk; }
+  if (!k) k = ids[0] ? 'a_' + ids[0] : String(no);
+  return T.pageOv[k] = T.pageOv[k] || {};
+}
 function seriesHTML(title) {
   const t0 = doc.titleStyle || defaultTS();
   // 這一頁有沒有單獨指定：img／txt ＝ 'show' 顯示、'hide' 不顯示、沒設定＝跟整份設定
@@ -1857,7 +1910,7 @@ function freeHTML(p, title) {
     ${inner || '<div class="fempty">空白頁：在左邊加入文字或圖片<br>（也可以直接 ⌘V 貼上截圖）</div>'}</div>${footHTML([])}</div>`;
 }
 let SHEET_TIGHT = false;
-const sheetHTML = sh => { SHEET_FIRST = sh.first !== false; SHEET_TIGHT = !!sh.tight; SHEET_NO = sh.no || 1; return sh.kind === 'list' ? (doc.pages[sh.idx].type === 'free' ? freeHTML(doc.pages[sh.idx], sh.title) : listHTML(doc.pages[sh.idx], sh.dense, sh.title)) : prodPageHTML(sh.items, sh.dense, sh.title); };
+const sheetHTML = sh => { SHEET_FIRST = sh.first !== false; SHEET_TIGHT = !!sh.tight; SHEET_NO = sh.no || 1; SHEET_IDS = (sh.kind === 'list' ? [sh.idx] : (sh.items || [])).map(i => doc.pages[i] && doc.pages[i].id).filter(Boolean); return sh.kind === 'list' ? (doc.pages[sh.idx].type === 'free' ? freeHTML(doc.pages[sh.idx], sh.title) : listHTML(doc.pages[sh.idx], sh.dense, sh.title)) : prodPageHTML(sh.items, sh.dense, sh.title); };
 
 // ===== 自動分頁 =====
 // 在畫面外的量測區排版，判斷內容放不放得下一頁（預覽被隱藏時也量得到）
@@ -1976,7 +2029,7 @@ $('#nav').addEventListener('pointerdown', e => {
 });
 function navDragStart() {
   const d = navDrag;
-  if (navQuery.trim()) { toast('搜尋中不能拖曳排序，請先清除搜尋'); navDrag = null; return false; }
+  if (navQuery.trim() || navTag) { toast('搜尋或篩選中不能拖曳排序，請先按「全部」並清除搜尋'); navDrag = null; return false; }
   d.on = true; d.a.classList.add('dragging'); document.body.classList.add('navdragging');
   d.ghost = document.createElement('div'); d.ghost.className = 'navghost';
   d.ghost.textContent = '↕ ' + (d.a.querySelector('.nn') || {}).textContent; document.body.appendChild(d.ghost);
@@ -2019,6 +2072,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && navDrag &&
 $('#nav').addEventListener('click', e => {
   if (Date.now() - navDragJustEnded < 300) { e.preventDefault(); e.stopPropagation(); return; }   // 剛拖完放開，不要當成點擊跳轉
   // 左邊工具列的「新增產品／清單頁」：借用編輯區原本的新增按鈕，新增完直接跳到新產品、游標停在型號
+  const nt = e.target.closest('[data-ntag]'); if (nt) { navTag = nt.dataset.ntag; renderNav(); return; }
   const ad = e.target.closest('[data-navadd]');
   if (ad) {
     const btn = document.querySelector(`#ed [data-act="${ad.dataset.navadd}"]`); if (!btn) return;
@@ -2166,7 +2220,8 @@ const isPhoneEdit = () => window.matchMedia('(max-width:900px)').matches && docu
 function dockTargetOf(el) {
   const path = el.dataset.path || '';
   // 頁面排列裡「這頁的標題」：小預覽跳到那一頁
-  const no = el.dataset.no || ((/^titleStyle\.pageOv\.(\d+)\./.exec(path) || [])[1]);
+  const no = el.dataset.no || ((/^titleStyle\.pageOv\.([^.]+)\./.exec(path) || [])[1]);
+  if (no && /^a_/.test(no)) return no.slice(2);   // 跟著產品的設定：直接跳到那個產品
   if (no && sheets[+no - 1]) { const sh = sheets[+no - 1]; return doc.pages[sh.kind === 'list' ? sh.idx : sh.items[0]].id; }
   const m = /^pages\.(\d+)\./.exec(path);
   if (m) return doc.pages[+m[1]] ? doc.pages[+m[1]].id : null;
@@ -2294,6 +2349,7 @@ function renderEditor() {
     <div class="${T.showT1 === false ? 'dim' : ''}">${field(T.showT1 === false ? '主標題（不印在頁面上，只用在 PDF 檔名）' : '主標題', 'title', doc.title, { ph: '例：效果器系列' })}</div>
     <div class="${T.showSub === false ? 'dim' : ''}">${field(T.showSub === false ? '副標題（已關閉，不會印）' : '副標題（選填，第二行小字）', 'titleStyle.sub', T.sub, { ph: '例：2026 年 11 月價格表／經銷專用' })}</div>
     <label class="f">標題圖片／LOGO（最多 ${MAX_TITLE_IMGS} 張，建議用去背 PNG）</label>
+    <p class="hint" style="margin:0 0 4px">放橫幅圖：上傳後選「滿版到紙邊」、位置選「標題上方」。想要淡淡的底圖襯在標題後面，改用「頁面背景」的頁首橫幅。<button class="btn sm" data-act="goSecK" data-v="s:頁面背景">前往頁面背景</button></p>
     <div class="imgs">${(T.imgs || []).map((im, j) => `<div class="thumb" style='${css(src(im))};background-size:contain;background-color:#fff'>${j ? `<button class="mv" data-act="timgLeft" data-j="${j}" aria-label="往前移">←</button>` : ''}<button data-act="timgDel" data-j="${j}" aria-label="移除圖片">×</button></div>`).join('')}
       ${(T.imgs || []).length < MAX_TITLE_IMGS ? `<label class="addimg">＋ 上傳圖片<input type="file" accept="image/*" multiple data-act="titleImg"></label>` : ''}</div>
     ${(T.imgs || []).map((im, j) => `<div class="tsize"><span class="tn">圖 ${j + 1}</span>
@@ -2367,6 +2423,9 @@ function renderEditor() {
       <div><label class="f">外框</label>${bseg('frame', [['none', '無'], ['thin', '細框'], ['double', '雙線']])}</div></div>
       ${B.frame !== 'none' ? `<label class="f">外框顏色</label>${bsw('frameColor', ['#C9B48A', '#111111', '#D7261E', '#1F4E9C', '#8A8A8A'])}` : ''}</div>
     <div class="sub"><h4>② 背景圖（可以放好幾張，例如不同品牌用不同背景）</h4>
+      <div class="guide"><b>想在每頁上方放一張圖？</b>
+        <div>・要<b>圖片完整、不裁切</b>（品牌橫幅、活動 Banner），每頁還能換不同圖 → 用「系列標題」的標題圖片，選「滿版到紙邊」。<button class="btn sm" data-act="goSecK" data-v="s:系列標題">前往設定</button></div>
+        <div>・要<b>固定高度、可以淡化</b>、當底圖襯在標題後面 → 用這裡的背景圖，呈現方式選「頁首橫幅」。</div></div>
       <div class="bgsets">${sets.map((x, k) => `<button class="bgsetc${k === n ? ' on' : ''}" data-act="bgSel" data-n="${k}"><span class="cth" style='${x.image ? css(shown(x.image)) : ''}'></span><span>${esc(x.name || '背景圖 ' + (k + 1))}<small>${esc(bgPagesLabel(x))}</small></span></button>`).join('')}
         <label class="bgsetc add">＋ 新增背景圖<input type="file" accept="image/*" data-act="bgImgAdd"></label></div>
       ${BS ? `<div class="bgcur">
@@ -2385,6 +2444,7 @@ function renderEditor() {
       ${BS.imageMode === 'card' ? `<label class="f">內容卡片的不透明度（越高內容越清楚）</label>${grange('cardOp', 50, 100, '%')}` : ''}
       ${BS.imageMode in RESERVE_DEFAULT ? `<label class="f">產品和背景圖重疊時</label><div class="segs segw">${[['on', '內容避開背景圖（不會被蓋住）'], ['off', '可以重疊（內容蓋在圖上）']].map(([v, t]) => `<button class="${(BS.reserve || RESERVE_DEFAULT[BS.imageMode]) === v ? 'on' : ''}" data-act="bgs" data-n="${n}" data-k="reserve" data-v="${v}">${t}</button>`).join('')}</div>
       <p class="hint" style="margin:4px 0 0">選「避開」時，產品、標題會往旁邊（或往下、往上）移，背景圖那一塊完整露出來，頁面寬度或高度會變小一點，系統會自動重新排版。</p>` : ''}
+      <details class="bgadv" data-bgadv ${bgAdvOpen || bgAdvUsed(BS) ? 'open' : ''}><summary>進階：淡化、效果、疊色、大小與位置${bgAdvUsed(BS) ? '（有調整過）' : ''}</summary>
       <label class="f">淡化方式</label><div class="fades">${FADE_OPTS.map(([v, t, g]) => `<button class="fdb${(BS.fadeType || 'auto') === v ? ' on' : ''}" data-act="bgs" data-n="${n}" data-k="fadeType" data-v="${v}"><span class="fdi" style="background:${g}"></span>${t}</button>`).join('')}</div>
       ${(BS.fadeType || 'auto') !== 'none' ? `<label class="f">淡化範圍（越大淡得越多）</label>${grange('fadeAmt', 5, 100, '%')}
       <label class="f">淡成什麼顏色</label>${gseg('fadeTo', [['paper', '紙張顏色'], ['#FFFFFF', '白色'], ['#000000', '黑色'], ['custom', '自訂']])}
@@ -2408,7 +2468,7 @@ function renderEditor() {
           return ''; })()}</div>
       <div>${BS.imgFit !== 'cover' ? `<label class="f">重複</label>${gseg('imgRepeat', [['no', '不重複'], ['yes', '平鋪']])}` : ''}
 </div></div>
-      ${BS.imgFit === 'cover' ? '<p class="hint">「填滿」會把圖放大到蓋滿，比例不同時邊緣會被裁掉；圖上有文字時建議用「完整顯示」或「自訂大小」。</p>' : ''}` : ''}
+      ${BS.imgFit === 'cover' ? '<p class="hint">「填滿」會把圖放大到蓋滿，比例不同時邊緣會被裁掉；圖上有文字時建議用「完整顯示」或「自訂大小」。</p>' : ''}</details>` : ''}
       </div>` : '<p class="hint">還沒有背景圖。按「＋ 新增背景圖」上傳一張；之後可以再加第二張、第三張，各自設定放在哪幾頁。</p>'}</div>
     <div class="sub"><h4>③ 裝飾</h4>
       ${bseg('deco', [['none', '無'], ['band', '頁首頁尾色帶'], ['side', '側邊色條'], ['corner', '斜角色塊'], ['wave', '聲波線條']])}
@@ -2498,6 +2558,8 @@ function renderEditor() {
     <div class="two"><div>${field('公司／店名', 'footer.company', F.company, { ph: '例：你的店名' })}</div><div>${field('電話', 'footer.phone', F.phone, { ph: '例：04-2345-6789' })}</div></div>
     <div class="two"><div>${field('LINE ID', 'footer.line', F.line, { ph: '例：@monkustom' })}</div><div>${field('網址', 'footer.web', F.web, { ph: '例：shop.example.com' })}</div></div>
     ${field('地址', 'footer.addr', F.addr, { ph: '選填' })}
+    <div class="two"><div>${field('QR Code 內容（網址、LINE 加好友連結）', 'footer.qr', F.qr || '', { ph: '例：https://lin.ee/xxxx' })}</div><div>${field('QR Code 下方小字', 'footer.qrLabel', F.qrLabel || '', { ph: '例：加 LINE 好友' })}</div></div>
+    ${(F.qr || '').trim() ? `<label class="f">QR Code 放在哪幾頁</label>${fseg('qrPages', [['all', '每一頁'], ['first', '只有第一頁'], ['last', '只有最後一頁']])}` : '<p class="hint" style="margin:4px 0 0">填了內容，頁尾右下角就會印一個 QR Code，客人手機一掃就能加 LINE 或打開賣場。</p>'}
     <div class="two"><div><label class="f">頁碼</label>${fseg('pageNo', [['on', '印「第 1 頁／共 3 頁」'], ['off', '不印']])}</div>
     <div><label class="f">標記說明</label>${fseg('legend', [['on', '頁尾列出這頁用到的標記'], ['off', '不列']])}</div></div>
     <label class="f">「停產」的產品</label>${fseg('eolShade', [['on', '整個變灰（像原廠表的網底）'], ['off', '照常顯示']])}</div>`;
@@ -2665,6 +2727,8 @@ function renderEditor() {
     <table class="ptab"><tr><th></th><th></th><th>型號</th><th>${esc(L[0])}</th><th>${esc(L[1])}</th><th>頁</th></tr>
     ${doc.pages.map((p, i) => p.type === 'free' ? '' : p.type === 'list' ? lrows(p, i) : prow(p, i)).join('')}</table>
     <div class="tsg" style="margin-top:12px">批次調價</div>
+    ${(() => { const tc = TAGS.map(t => [t, doc.pages.filter(p => !isSolo(p) && tagsOf(p).includes(t[0])).length]).filter(([, c]) => c);
+      return tc.length ? `<div class="presetline" style="margin:2px 0 4px"><span class="hint" style="margin:0">快速勾選：</span>${tc.map(([t, c]) => `<button class="btn sm" data-act="pbTag" data-v="${t[0]}">所有「${t[1]}」（${c}）</button>`).join('')}</div>` : ''; })()}
     <p class="hint" style="margin:2px 0 4px">${pbSel.size ? `只調整勾選的 <b>${pbSel.size}</b> 個產品。<button class="btn sm" data-act="pbClear">取消勾選</button>` : '沒有勾選＝調整全部產品（含清單頁品項）。要只調幾個，先在上表左邊打勾。'}</p>
     <div class="pbatch">
       <div><label class="f">要調哪個價格</label><select class="t" data-pb="f">${[['p1', L[0]], ['p2', L[1]], ['both', '兩個都調'], ['p2from', `${L[1]}＝${L[0]} × 百分比`]].map(([v, t]) => `<option value="${v}" ${pbState.f === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
@@ -2717,23 +2781,28 @@ function orgHTML() {
 }
 // 指定頁面的標題設定面板
 let povPanel = 0;
+// 背景圖「進階」區塊：使用者打開過就保持打開；有調整過進階設定的也自動打開
+let bgAdvOpen = false;
+const bgAdvUsed = S => !!S && ((S.fadeType && !['auto', 'none'].includes(S.fadeType)) || (S.fx && S.fx !== 'none') || +S.tintOp > 0 || (S.imgFit && S.imgFit !== 'contain') || (S.imgPos && S.imgPos !== 'center center') || S.imgRepeat === 'yes');
+document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details[data-bgadv]')) bgAdvOpen = e.target.open; }, true);
 // 價格總覽：勾選的產品、批次調價的設定（只在畫面上，不存進價格表）
 const pbSel = new Set(), pbState = { f: 'p1', m: 'pct', v: '', r: '1' };
 const priceNum = v => { const t = String(v || '').replace(/[,，\s元$NT]/gi, ''); return /^-?\d+(\.\d+)?$/.test(t) ? +t : null; };
 const priceFmt = n => Math.round(n).toLocaleString('en-US');
 function povHTML(no) {
-  const T = doc.titleStyle, ov = pageOvOf(no), imgs = (T.imgs || []).filter(im => src(im));
+  const T = doc.titleStyle, ov = pageOvOf(no), K = ovKey(no) || no, imgs = (T.imgs || []).filter(im => src(im));
   const seg = (k, opts) => `<div class="segs segw">${opts.map(([v, l]) => `<button class="${(ov[k] || '') === v ? 'on' : ''}" data-act="pov" data-no="${no}" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const picks = Array.isArray(ov.pick) ? ov.pick : [];
   const own = ov.imgs || [];
   // 這頁自己上傳的圖：每張可設 自訂大小／整張寬／滿版，跟整份設定的圖一樣
   const ownSize = (im, j) => `<div class="tsize"><span class="tn">圖 ${j + 1}</span>
     <div class="segs">${[['', '自訂大小'], ['1', '整張寬'], ['bleed', '滿版到紙邊']].map(([v, l]) => `<button class="${String(im.full === true ? '1' : (im.full || '')) === v ? 'on' : ''}" data-act="povFull" data-no="${no}" data-j="${j}" data-v="${v}">${l}</button>`).join('')}</div>
-    ${im.full ? '' : `<label>高度<input type="range" min="0" max="700" step="2" data-path="titleStyle.pageOv.${no}.imgs.${j}.h" value="${esc(im.h || 0)}"><em data-rv="ph${no}_${j}" data-unit="px">${+im.h ? esc(im.h) + 'px' : '依大小設定'}</em></label>`}</div>`;
+    ${im.full ? '' : `<label>高度<input type="range" min="0" max="700" step="2" data-path="titleStyle.pageOv.${K}.imgs.${j}.h" value="${esc(im.h || 0)}"><em data-rv="ph${K}_${j}" data-unit="px">${+im.h ? esc(im.h) + 'px' : '依大小設定'}</em></label>`}</div>`;
   return `<div class="pov"><div class="povh">第 ${no} 頁的標題與背景<button class="btn sm" data-act="povOpen" data-no="${no}">完成</button></div>
+    ${(() => { const id = sheetIdsOfNo(no)[0], p = doc.pages.find(x => x.id === id); return p ? `<p class="hint" style="margin:0 0 6px">這頁的設定會跟著「<b>${esc(isSolo(p) ? soloName(p) : (p.model || '產品'))}</b>」走：之後新增、刪除或調整順序，它排到哪一頁，這裡的設定就跟到哪一頁。</p>` : ''; })()}
     <label class="f">文字標題</label>${seg('txt', [['', '跟整份一樣'], ['show', '這頁自己輸入'], ['hide', '不顯示']])}
-    ${ov.txt === 'show' ? `<input class="t" data-path="titleStyle.pageOv.${no}.text" value="${esc(ov.text || '')}" placeholder="主標題（留白＝用整份的標題：${esc(doc.title || '')}）" style="margin-top:6px">
-      <input class="t" data-path="titleStyle.pageOv.${no}.sub" value="${esc(ov.sub || '')}" placeholder="副標題（選填，留白＝用整份的副標題）" style="margin-top:6px">` : ''}
+    ${ov.txt === 'show' ? `<input class="t" data-path="titleStyle.pageOv.${K}.text" value="${esc(ov.text || '')}" placeholder="主標題（留白＝用整份的標題：${esc(doc.title || '')}）" style="margin-top:6px">
+      <input class="t" data-path="titleStyle.pageOv.${K}.sub" value="${esc(ov.sub || '')}" placeholder="副標題（選填，留白＝用整份的副標題）" style="margin-top:6px">` : ''}
     <label class="f">LOGO／標題圖片</label>${seg('img', [['', '跟整份一樣'], ['show', '從整份的圖挑'], ['own', '這頁自己上傳'], ['hide', '不顯示']])}
     ${ov.img === 'show' ? (imgs.length ? `<p class="hint" style="margin:6px 0 4px">要放哪幾張（都不選＝全部）</p><div class="ochips">${(T.imgs || []).map((im, j) => src(im) ? `<button class="chip${picks.includes(j) ? ' on' : ''}" data-act="povPick" data-no="${no}" data-j="${j}">${picks.includes(j) ? '<i>✓</i>' : ''}<span class="cth" style='${css(src(im))};background-size:contain'></span><span>圖 ${j + 1}</span></button>` : '').join('')}</div>` : '<p class="hint">整份還沒有標題圖片，可以改選「這頁自己上傳」。</p>') : ''}
     ${ov.img === 'own' ? `<div class="imgs" style="margin-top:6px">${own.map((im, j) => `<div class="thumb" style='${css(src(im))};background-size:contain;background-color:#fff'><button data-act="povImgDel" data-no="${no}" data-j="${j}" aria-label="移除圖片">×</button></div>`).join('')}
@@ -2742,7 +2811,7 @@ function povHTML(no) {
     <label class="f">這頁的背景圖</label>
     <div class="segs segw">${[['', '自動（照背景圖設定）'], ['none', '不要背景圖'], ...(doc.bg.sets || []).map((S, k) => [String(k), S.name || '背景圖 ' + (k + 1)])].map(([v, t]) => `<button class="${(ov.bg ?? '') === v ? 'on' : ''}" data-act="pov" data-no="${no}" data-k="bg" data-v="${v}">${esc(t)}</button>`).join('')}</div>
     <label class="f">文字樣式（顏色、大小、字型…）</label><div class="segs"><button class="${ov.st ? '' : 'on'}" data-act="povstMode" data-no="${no}" data-v="">跟整份一樣</button><button class="${ov.st ? 'on' : ''}" data-act="povstMode" data-no="${no}" data-v="1">這頁自訂</button></div>
-    ${ov.st ? titleStyleCtl(Object.assign({}, doc.titleStyle, ov.st), `titleStyle.pageOv.${no}.st`, 'povst', ` data-no="${no}"`, `p${no}`, true) : ''}
+    ${ov.st ? titleStyleCtl(Object.assign({}, doc.titleStyle, ov.st), `titleStyle.pageOv.${K}.st`, 'povst', ` data-no="${no}"`, `p${no}`, true) : ''}
     <div class="povall"><button class="btn sm" data-act="povAll" data-no="${no}">把這頁的設定套用到全部頁面</button>
       <button class="btn sm" data-act="povClear">全部頁面改回跟整份一樣</button></div>
     <p class="hint" style="margin:6px 0 0">頁碼是預覽上的第幾頁，產品移動後請確認一下。</p></div>`;
@@ -2754,15 +2823,18 @@ let secState = {}; try { secState = JSON.parse(localStorage.getItem(SECK) || '{}
 const secOpen = k => k in (secState.k || {}) ? secState.k[k] : (!!secState.all || k === 's:org');
 function setSec(k, v) { secState.k = secState.k || {}; secState.k[k] = v; try { localStorage.setItem(SECK, JSON.stringify(secState)); } catch (e) {} }
 // ===== 左邊目錄（電腦大螢幕）：點一下跳到那一區、自動展開 =====
-let navQuery = '';
+let navQuery = '', navTag = '';   // 左邊產品清單：搜尋文字、只看某個標記
 function renderNav() {
   const nav = $('#nav'); if (!nav || navDrag) return;   // 拖曳中先不重畫，免得拖到一半清單被換掉
   const keepScroll = nav.scrollTop;
   const secs = [...document.querySelectorAll('#ed > .sec')].filter(s => !s.dataset.sk.startsWith('p:'));
   const q = navQuery.trim().toLowerCase();
-  const prods = doc.pages.map((p, i) => ({ p, i })).filter(({ p }) => !q || (p.model || p.heading || '').toLowerCase().includes(q));
+  const prods = doc.pages.map((p, i) => ({ p, i })).filter(({ p }) => (!q || (p.model || p.heading || '').toLowerCase().includes(q)) && (!navTag || (!isSolo(p) && tagsOf(p).includes(navTag))));
+  const tagCnt = TAGS.map(t => [t, doc.pages.filter(p => !isSolo(p) && tagsOf(p).includes(t[0])).length]).filter(([, c]) => c);
+  if (navTag && !tagCnt.some(([t]) => t[0] === navTag)) navTag = '';
   const curId = (document.activeElement && document.activeElement.closest && document.activeElement.closest('#ed > .sec') || {}).dataset?.sk;
   nav.innerHTML = `<input class="nq" id="navQ" placeholder="🔍 搜尋產品…" value="${esc(navQuery)}" aria-label="搜尋產品">
+    ${tagCnt.length ? `<div class="ntags"><button class="${navTag ? '' : 'on'}" data-ntag="">全部</button>${tagCnt.map(([t, c]) => `<button class="${navTag === t[0] ? 'on' : ''}" style="--tc:${t[2]}" data-ntag="${t[0]}">${t[1]} ${c}</button>`).join('')}</div>` : ''}
     <h5>設定</h5>${secs.map(s => `<a data-go="${esc(s.dataset.sk)}" class="${curId === s.dataset.sk ? 'on' : ''}">${esc((s.querySelector('h2').firstChild.textContent || '').trim())}</a>`).join('')}
     <h5>產品（${doc.pages.length}）</h5>${prods.map(({ p, i }) => {
       const th = p.type === "list" ? '' : p.type === 'free' ? css(freeThumb(p)) : (p.imgs[0] ? css(shown(p.imgs[0])) : '');
@@ -3102,7 +3174,7 @@ $('#ed').addEventListener('input', e => {
   if (t.type === 'range' && /^titleStyle\.imgs\.\d+\.(h|w)$/.test(t.dataset.path)) {
     const [, , j, k] = t.dataset.path.split('.'); const em = document.querySelector(`[data-rv="${k}${j}"]`);
     if (em) em.textContent = +t.value ? t.value + 'px' : (k === 'h' ? '依大小設定' : '自動');
-  } else if (t.type === 'range' && /^titleStyle\.pageOv\.\d+\.imgs\.\d+\.h$/.test(t.dataset.path)) {
+  } else if (t.type === 'range' && /^titleStyle\.pageOv\.[^.]+\.imgs\.\d+\.h$/.test(t.dataset.path)) {
     const ps = t.dataset.path.split('.'), em = document.querySelector(`[data-rv="ph${ps[2]}_${ps[4]}"]`);
     if (em) em.textContent = +t.value ? t.value + 'px' : '依大小設定';
   } else if (t.type === 'range') { const key = t.dataset.rvk || t.dataset.path.split('.').pop(); const rv = document.querySelector(`[data-rv="${key}"]`); if (rv) rv.textContent = t.value + (rv.dataset.unit || '%'); }
@@ -3145,8 +3217,7 @@ $('#ed').addEventListener('change', async e => {
   try {
     if (act === 'povImg') {
       // 某一頁自己的標題圖片
-      const T = doc.titleStyle, no = t.dataset.no; T.pageOv = T.pageOv || {};
-      const o = T.pageOv[no] = T.pageOv[no] || {}; o.img = 'own'; o.imgs = o.imgs || [];
+      const no = +t.dataset.no, o = ovFor(no); o.img = 'own'; o.imgs = o.imgs || [];
       const room = MAX_TITLE_IMGS - o.imgs.length;
       for (const one of [...t.files].slice(0, room)) o.imgs.push(await storeImage(one, true));
       if (t.files.length > room) toast(`每頁標題圖片最多 ${MAX_TITLE_IMGS} 張，多的沒有加入`);
@@ -3204,17 +3275,15 @@ $('#ed').addEventListener('click', e => {
     case 'unforce': P[i].newPage = false; break;
     case 'povOpen': { const no = +b.dataset.no; povPanel = povPanel === no ? 0 : no; renderOrg(); return; }
     case 'pov': {
-      const T = doc.titleStyle, no = b.dataset.no; T.pageOv = T.pageOv || {};
-      const o = T.pageOv[no] = T.pageOv[no] || {}; const v = b.dataset.v;
+      const T = doc.titleStyle, no = +b.dataset.no, o = ovFor(no), v = b.dataset.v;
       if (v) o[b.dataset.k] = v; else delete o[b.dataset.k];
-      if (!o.img && !o.txt && !o.st && o.bg === undefined && !(o.imgs || []).length) delete T.pageOv[no];   // 都回到「跟整份設定」就清掉（自己上傳的圖保留著，切回來還在）
+      if (!o.img && !o.txt && !o.st && o.bg === undefined && !(o.imgs || []).length) delete T.pageOv[ovKey(no)];   // 都回到「跟整份設定」就清掉（自己上傳的圖保留著，切回來還在）
       changed(false); renderOrg(); return;
     }
     case 'povstMode': {
-      const T = doc.titleStyle, no = b.dataset.no; T.pageOv = T.pageOv || {};
-      const o = T.pageOv[no] = T.pageOv[no] || {};
+      const T = doc.titleStyle, no = +b.dataset.no, o = ovFor(no);
       if (b.dataset.v) { o.st = {}; STYLE_KEYS.forEach(k => { if (T[k] !== undefined) o.st[k] = T[k]; }); if (!o.st.imgPos) o.st.imgPos = T.imgPos || 'left'; }   // 從整份目前的樣式開始改
-      else { delete o.st; if (!o.img && !o.txt && o.bg === undefined && !(o.imgs || []).length) delete T.pageOv[no]; }
+      else { delete o.st; if (!o.img && !o.txt && o.bg === undefined && !(o.imgs || []).length) delete T.pageOv[ovKey(no)]; }
       changed(false); renderOrg(); return;
     }
     case 'povst': {
@@ -3228,12 +3297,12 @@ $('#ed').addEventListener('click', e => {
     case 'povAll': {
       // 統一：把這頁的設定複製到目前每一頁
       const T = doc.titleStyle, src0 = JSON.stringify(pageOvOf(b.dataset.no)); T.pageOv = {};
-      sheets.forEach((sh, k) => { T.pageOv[k + 1] = JSON.parse(src0); });
+      sheets.forEach((sh, k) => { const id = sheetIds(sh)[0]; T.pageOv[id ? 'a_' + id : k + 1] = JSON.parse(src0); });
       toast(`已套用到全部 ${sheets.length} 頁`); changed(false); renderOrg(); return;
     }
     case 'povClear': doc.titleStyle.pageOv = {}; povPanel = 0; toast('全部頁面已改回跟整份一樣'); changed(false); renderOrg(); return;
     case 'povPick': {
-      const o = (doc.titleStyle.pageOv || {})[b.dataset.no]; if (!o) return;
+      if (!ovKey(+b.dataset.no)) return; const o = pageOvOf(+b.dataset.no);
       const a = Array.isArray(o.pick) ? o.pick : (o.pick = []), j = +b.dataset.j, x = a.indexOf(j);
       x < 0 ? a.push(j) : a.splice(x, 1); changed(false); renderOrg(); return;
     }
@@ -3271,7 +3340,9 @@ $('#ed').addEventListener('click', e => {
       if (!q.specRaw) { const C = catById(catOf(q)); if (C && doc.specAutoOrder !== 'off') { q.specs = orderByCat(q.specs, C.id); delete q.moved; } }
       toast(q.specRaw ? '這個產品改成照原樣全部印' : '這個產品改回照模板整理'); break;
     }
+    case 'goSecK': goSec(b.dataset.v, false); return;
     case 'pbClear': pbSel.clear(); break;
+    case 'pbTag': { pbSel.clear(); P.forEach(q => { if (!isSolo(q) && tagsOf(q).includes(b.dataset.v)) pbSel.add(q.id); }); toast(`已勾選 ${pbSel.size} 個「${TAGMAP[b.dataset.v][1]}」產品，可以直接批次調價`); break; }
     case 'priceBatch': {
       const v = parseFloat(String(pbState.v).replace(/[,，%\s]/g, ''));
       if (isNaN(v)) { toast('請先輸入要調整的數字'); return; }
@@ -4165,6 +4236,7 @@ async function makePdf() {
   const out = $('#out'); out.innerHTML = '';
   try {
     await document.fonts.ready;
+    if (((doc.footer || {}).qr || '').trim()) await ensureQr();
     btn.textContent = '整理圖片中…';
     while (await normalizeAll()) {}
     for (let t = 0; t < 100 && [...normCache.values()].includes('pending'); t++) await new Promise(r => setTimeout(r, 100));
@@ -4179,7 +4251,7 @@ async function makePdf() {
       btn.textContent = `製作中 ${i + 1}/${els.length}`;
       const el = els[i], base = el.getBoundingClientRect();
       // 1. 記下每張照片的位置與圖檔，然後先藏起來（照片不跟著整頁轉圖，避免變糊）
-      const photos = [...el.querySelectorAll('.pic, .lt .im, .fi .im')].map(box => {
+      const photos = [...el.querySelectorAll('.pic, .lt .im, .fi .im, .fqr .qr')].map(box => {
         const m = /url\("?([^")]+)"?\)/.exec(box.style.backgroundImage || '');
         const r = box.getBoundingClientRect();
         return m ? { url: m[1], x: (r.left - base.left) * MM, y: (r.top - base.top) * MM, w: r.width * MM, h: r.height * MM, box, cover: !!box.closest('.fi.cover') } : null;
@@ -4391,6 +4463,7 @@ setStatus('連線中…');
     try {
       btn.textContent = '整理圖片中…';
       await document.fonts.ready;
+      if (((doc.footer || {}).qr || '').trim()) await ensureQr();
       while (await normalizeAll()) {}
       out.innerHTML = ''; out.className = 'exporting'; out.style.cssText = 'left:0;top:0;z-index:-5';
       const all = paginate();
