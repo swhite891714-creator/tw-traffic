@@ -2957,32 +2957,60 @@ function bgPosEffect(B) {
 // 每行一項；項目和內容用 Tab、全形／半形冒號、｜或兩個以上空白隔開。表格的標題列、分隔線自動略過。
 // 回傳 { rows: 讀到的規格, bad: 讀不到的行號（從 1 開始） }
 function parseSpecBulk(txt) {
-  const rows = [], bad = [];
+  // 讀法（由嚴到寬）：
+  // ① 有分隔符號：冒號、Tab、｜、兩個以上空白 →「項目／內容」
+  // ② 網頁表格複製下來常變成一行項目、一行內容 → 兩行配成一列
+  // ③ 「重量 1.2 kg」這種用一個空白隔開、前面是短短的項目名稱
+  // ④ 都不是：接在上一列內容後面（不會丟掉）；最前面就不是的話放進「說明」
+  const rows = [], bad = [], joined = [];
   const lines = String(txt || '').split(/\r?\n/);
   const isSep = l => /^\|?\s*:?-{3,}/.test((l || '').trim());
+  const items = [];
   lines.forEach((line, n) => {
     if (isSep(line) || isSep(lines[n + 1])) return;          // 表格分隔線、表格標題列
     let t = line.trim().replace(/^[-•・*]\s*/, '');
-    if (!t) return;
+    if (!t) { items.push(null); return; }                   // 空行：切斷兩行配對
     t = t.replace(/^\||\|$/g, '').trim();                    // 表格前後的 |
     const m = t.match(/^(.{1,30}?)\s*(?:\t+|：|:|｜|\||\s{2,})\s*(.+)$/);
     if (m && m[1].trim() && m[2].trim()) {
       // 表格的標題列（例如「規格｜內容」「項目　說明」）不算規格
-      if (rows.length === 0 && /^(規格|項目|名稱|參數|spec(s|ification)?|item|name)$/i.test(m[1].trim()) && /^(內容|說明|規格|數值|參數值|value|description|detail(s)?)$/i.test(m[2].trim())) return;
-      rows.push([m[1].trim(), m[2].trim()]);
-    } else if (/^(.{1,30}?)\s*[：:｜|]\s*$/.test(t)) rows.push([t.replace(/\s*[：:｜|]\s*$/, '').trim(), '']);   // 只有項目、內容還沒填（例如「類型：」）
-    else bad.push(n + 1);
+      if (/^(規格|項目|名稱|參數|spec(s|ification)?|item|name)$/i.test(m[1].trim()) && /^(內容|說明|規格|數值|參數值|value|description|detail(s)?)$/i.test(m[2].trim())) return;
+      items.push({ n, k: m[1].trim(), v: m[2].trim() });
+    } else if (/^(.{1,30}?)\s*[：:｜|]\s*$/.test(t)) items.push({ n, k: t.replace(/\s*[：:｜|]\s*$/, '').trim(), v: '' });   // 只有項目（例如「類型：」）
+    else items.push({ n, t });
   });
-  return { rows, bad };
+  // 一段連續「沒有分隔符號」的行：偶數行、而且單數行都很短（像項目名稱）→ 兩行配成一列
+  const looksKey = x => x.length <= 14 && !/[。，,.!！]$/.test(x);
+  for (let a0 = 0; a0 < items.length; a0++) {
+    if (!items[a0] || items[a0].k !== undefined) continue;
+    let b0 = a0; while (b0 + 1 < items.length && items[b0 + 1] && items[b0 + 1].k === undefined) b0++;
+    const run = items.slice(a0, b0 + 1);
+    if (run.length >= 2 && run.length % 2 === 0 && run.every((x, q) => q % 2 || looksKey(x.t))
+      && (run.every((x, q) => q % 2 || !/^[^\s\d]{1,8}\s+\S/.test(x.t)) || run.every((x, q) => !(q % 2) || x.t.length <= 30))) {   // 項目行本身像「重量 1.2 kg」、內容又是長句子 → 不是兩行一組
+      for (let q = 0; q < run.length; q += 2) { run[q].k = run[q].t; run[q].v = run[q + 1].t; run[q + 1].skip = true; }
+    }
+    a0 = b0;
+  }
+  items.forEach(x => {
+    if (!x || x.skip) return;
+    if (x.k !== undefined) { rows.push([x.k, x.v]); return; }
+    const sp = x.t.match(/^([^\s\d]{1,8})\s+(.+)$/);
+    if (sp && x.t.length <= 40 && !/[，。；,;]/.test(sp[2])) { rows.push([sp[1], sp[2]]); return; }   // 長句子不拆
+    if (rows.length) { const r = rows[rows.length - 1]; r[1] = r[1] ? r[1] + '；' + x.t : x.t; joined.push(x.n + 1); }
+    else { rows.push(['說明', x.t]); joined.push(x.n + 1); }
+  });
+  return { rows, bad, joined };
 }
 // 規格表 → 文字（給整段編輯用）
 const specsToText = specs => (specs || []).filter(r => String(r[0] || '').trim() || String(r[1] || '').trim()).map(r => `${String(r[0] || '').trim()}：${String(r[1] || '').trim()}`).join('\n');
 // 整段貼上框下面的即時提示
 function bulkCountText(txt) {
-  const { rows, bad } = parseSpecBulk(txt);
-  if (!String(txt || '').trim()) return '把規格貼進來，每行一項。';
+  const { rows, bad, joined } = parseSpecBulk(txt);
+  if (!String(txt || '').trim()) return '把規格貼進來，每行一項。格式不拘：「項目：內容」、Excel／網頁表格、一行項目一行內容都可以。';
   const empty = rows.filter(r => !r[1]).length;
-  return `會填入 <b>${rows.length}</b> 列規格${empty ? `（其中 ${empty} 列還沒填內容）` : ''}` + (bad.length ? `；<span class="bad">第 ${bad.slice(0, 8).join('、')}${bad.length > 8 ? '…' : ''} 行讀不到</span>（項目和內容中間要用冒號、Tab 或「｜」隔開）` : '');
+  return `會填入 <b>${rows.length}</b> 列規格${empty ? `（其中 ${empty} 列還沒填內容）` : ''}` + (bad.length ? `；<span class="bad">第 ${bad.slice(0, 8).join('、')}${bad.length > 8 ? '…' : ''} 行讀不到</span>（項目和內容中間要用冒號、Tab 或「｜」隔開）` : '')
+    + (joined.length ? `；第 ${joined.slice(0, 8).join('、')}${joined.length > 8 ? '…' : ''} 行看不出項目，已接在上一列內容後面` : '')
+    + (targetN() && rows.length > targetN() ? `<br><span class="bad">目前設定每個產品只印 ${targetN()} 列，多的規格會被合併或不印出來。</span> <button class="btn sm" data-act="bulkAllRows">改成全部印出</button>` : '');
 }
 document.addEventListener('input', e => {
   const ta = e.target.closest && e.target.closest('textarea[data-bulk]'); if (!ta) return;
@@ -3161,6 +3189,7 @@ $('#ed').addEventListener('click', e => {
       else { delete specBulk[q.id]; renderEditor(); }
       return;
     }
+    case 'bulkAllRows': doc.maxRows = 'all'; toast('已改成「照規格表全部印」：每個產品的規格都會全部印出'); fitAll(false); break;
     case 'bulkApply': {   // 整段貼上 → 規格表
       const q = P[i], ta = document.querySelector(`[data-bulk="${i}"]`), { rows, bad } = parseSpecBulk(ta ? ta.value : '');
       if (!rows.some(r => r[1])) { toast('沒有讀到規格：每行要是「項目：內容」'); return; }
@@ -3170,7 +3199,7 @@ $('#ed').addEventListener('click', e => {
       if (C && doc.specAutoOrder !== 'off') q.specs = orderByCat(q.specs, C.id);   // 照分類邏輯排（顏色固定最後）
       else q.specs = colorLast(q.specs);
       delete specBulk[q.id];
-      toast(`已填入 ${rows.filter(r => r[1]).length} 列規格${C ? `，分類「${C.name}」，已照邏輯排好` : ''}${bad.length ? `（有 ${bad.length} 行讀不到，沒有放進去）` : ''}`);
+      toast(`已填入 ${rows.filter(r => r[1]).length} 列規格${C ? `，分類「${C.name}」，已照邏輯排好` : ''}${targetN() && rows.length > targetN() ? `。注意：目前只印 ${targetN()} 列，要全部印出請到「規格表」把列數改成「照規格表全部印」` : ''}`);
       break;
     }
     case 'specAdd': P[i].specs.push(['', '']); break;
