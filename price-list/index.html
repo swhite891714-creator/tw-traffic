@@ -536,7 +536,7 @@ body.navdragging,body.navdragging *{cursor:grabbing !important;user-select:none 
   <button class="btn" id="bNew">＋ 新增空白價格表</button>
   <button class="btn" id="bDup">複製這份</button>
   <button class="btn danger" id="bDel">刪除</button>
-  <button class="btn" id="bBackup" title="把所有價格表存成一個備份檔">⬇ 備份</button>
+  <button class="btn" id="bBackup" title="挑選要備份的價格表，存成一個備份檔">⬇ 備份</button>
   <button class="btn" id="bRestore" title="從備份檔把價格表加回來">⬆ 還原備份</button>
   <input type="file" id="fRestore" accept=".json,application/json" hidden>
   <span class="grow"></span>
@@ -4187,13 +4187,63 @@ setStatus('連線中…');
   const note = $('#pubNote');
   try { if (!localStorage.getItem('pubNoteOk')) note.hidden = false; } catch (e) { note.hidden = false; }
   $('#pubNoteOk').onclick = () => { note.hidden = true; try { localStorage.setItem('pubNoteOk', '1'); } catch (e) {} };
+  // 挑選價格表的視窗：回傳勾選的編號（按取消回傳 null）
+  const listInfo = d => {
+    const ps = (d && d.pages) || [], prods = ps.filter(p => !isSolo(p)).length, other = ps.length - prods;
+    const first = ps.find(p => !isSolo(p) && (p.imgs || [])[0]);
+    const t = d && d.updated ? new Date(d.updated) : null;
+    return { nm: (d && d.title) || '未命名價格表', img: first ? src(first.imgs[0]) : '',
+      sub: [d && d.date, `${prods} 個產品${other ? `、${other} 個其他頁` : ''}`, t ? `最後儲存 ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : ''].filter(Boolean).join(' · ') };
+  };
+  function pickLists(title, items, okLabel, note) {
+    return new Promise(res => {
+      const el = document.createElement('div'); el.className = 'dlg'; el.id = 'bkdlg';
+      const picked = new Set(items.filter(x => x.on !== false).map(x => x.id));
+      const draw = () => {
+        el.innerHTML = `<div class="box" role="dialog" aria-label="${esc(title)}">
+          <div class="hd"><h3>${esc(title)}</h3><button class="btn sm x" data-bk="cancel" aria-label="關閉">✕</button></div>
+          <div class="bd">${note ? `<p class="hint" style="margin:0 0 6px">${note}</p>` : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="hint" style="margin:0">已選 ${picked.size} / ${items.length} 份</span>
+            <span style="display:flex;gap:6px"><button class="btn sm" data-bk="all">全選</button><button class="btn sm" data-bk="none">全不選</button></span></div>
+            <ul class="ilist">${items.map(x => `<li><label><input type="checkbox" data-bk="pick" data-id="${esc(x.id)}" ${picked.has(x.id) ? 'checked' : ''}>
+              <span class="im" style='${x.img ? css(x.img) : ''}'></span><span><div class="nm">${esc(x.nm)}${x.cur ? ' <small style="color:var(--red)">（目前開著）</small>' : ''}</div><div class="sub">${esc(x.sub)}</div>${x.warn ? `<div class="sub" style="color:var(--red)">${esc(x.warn)}</div>` : ''}</span></label></li>`).join('')}</ul></div>
+          <div class="ft"><span style="flex:1"></span><button class="btn" data-bk="cancel">取消</button><button class="btn main" data-bk="ok" ${picked.size ? '' : 'disabled'}>${esc(okLabel)}${picked.size ? `（${picked.size} 份）` : ''}</button></div></div>`;
+      };
+      const done = v => { el.remove(); document.removeEventListener('keydown', onKey); res(v); };
+      const onKey = e => { if (e.key === 'Escape') done(null); };
+      el.addEventListener('click', e => {
+        if (e.target === el) return done(null);
+        const b = e.target.closest('[data-bk]'); if (!b) return;
+        const k = b.dataset.bk;
+        if (k === 'pick') { b.checked ? picked.add(b.dataset.id) : picked.delete(b.dataset.id); draw(); return; }
+        if (k === 'all') { items.forEach(x => picked.add(x.id)); draw(); }
+        else if (k === 'none') { picked.clear(); draw(); }
+        else if (k === 'cancel') done(null);
+        else if (k === 'ok' && picked.size) done(items.filter(x => picked.has(x.id)).map(x => x.id));   // 照清單順序
+      });
+      document.addEventListener('keydown', onKey);
+      draw(); document.body.appendChild(el);
+    });
+  }
+  const ymd = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
+  const safeName = t => String(t || '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 40) || '價格表';
   $('#bBackup').onclick = async () => {
     if (dirty && !(await save())) return;   // 先把目前的修改存起來
     const rows = await db.all();
-    const data = { app: 'pricelist-public', v: 1, at: Date.now(), lists: rows.filter(([k]) => String(k).startsWith('lists/')).map(([k, v]) => ({ id: String(k).slice(6), doc: v })),
-      defaults: (rows.find(([k]) => k === 'settings/defaults') || [])[1] || null };
-    const d = new Date(), name = `價格表備份_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
-    try { await saveFile(name, new Blob([JSON.stringify(data)], { type: 'application/json' })); toast(`已備份 ${data.lists.length} 份價格表`); }
+    const all = rows.filter(([k]) => String(k).startsWith('lists/')).map(([k, v]) => ({ id: String(k).slice(6), doc: v }))
+      .sort((a, b) => (+(b.doc && b.doc.updated) || 0) - (+(a.doc && a.doc.updated) || 0));
+    if (!all.length) { toast('還沒有可以備份的價格表'); return; }
+    // 只有一份就不用挑；兩份以上：預設只勾目前開著的那份
+    let ids = all.map(x => x.id);
+    if (all.length > 1) {
+      ids = await pickLists('選擇要備份的價格表', all.map(x => Object.assign({ id: x.id, on: x.id === curId, cur: x.id === curId }, listInfo(x.doc))), '下載備份',
+        '勾選要存進備份檔的價格表，可以單選或多選。之後在任何電腦用「⬆ 還原備份」就能叫回來。');
+      if (!ids) return;
+    }
+    const chosen = all.filter(x => ids.includes(x.id));
+    const data = { app: 'pricelist-public', v: 1, at: Date.now(), lists: chosen, defaults: (rows.find(([k]) => k === 'settings/defaults') || [])[1] || null };
+    const name = chosen.length === 1 ? `${safeName(chosen[0].doc && chosen[0].doc.title)}_備份_${ymd()}.json` : `價格表備份_${chosen.length}份_${ymd()}.json`;
+    try { await saveFile(name, new Blob([JSON.stringify(data)], { type: 'application/json' })); toast(`已備份 ${chosen.length} 份價格表`); }
     catch (e) { toast(e && e.code === 'declined' ? '已取消' : '備份沒有成功，請再試一次'); }
   };
   $('#bRestore').onclick = () => $('#fRestore').click();
@@ -4201,10 +4251,24 @@ setStatus('連線中…');
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     let data = null; try { data = JSON.parse(await f.text()); } catch (er) {}
     if (!data || data.app !== 'pricelist-public' || !Array.isArray(data.lists)) { toast('這不是價格表的備份檔'); return; }
-    const v = await ask('還原備份', `備份裡有 ${data.lists.length} 份價格表。\n會加到你現在的清單裡，同一份（同編號）會用備份的內容取代。`,
-      [['ok', '還原', 'main'], ['cancel', '取消']]);
-    if (v !== 'ok') return;
-    for (const l of data.lists) if (l && l.id && l.doc) await db.doc('lists/' + l.id).set(l.doc);
+    const good = data.lists.filter(l => l && l.id && l.doc);
+    if (!good.length) { toast('這個備份檔裡沒有價格表'); return; }
+    // 還原也可以挑：備份裡有好幾份時，勾選要叫回來的
+    const have = new Set(lists.map(l => l.id));
+    let ids = good.map(l => l.id);
+    if (good.length > 1) {
+      ids = await pickLists('選擇要還原的價格表', good.map(l => Object.assign({ id: l.id, warn: have.has(l.id) ? '你的清單裡已經有這份，還原會用備份的內容取代' : '' }, listInfo(l.doc))), '還原',
+        '勾選要叫回來的價格表。沒有的會新增；已經有的同一份會用備份的內容取代。');
+      if (!ids) return;
+    } else {
+      const v = await ask('還原備份', `要還原「${good[0].doc.title || '未命名價格表'}」嗎？\n${have.has(good[0].id) ? '你的清單裡已經有這份，會用備份的內容取代。' : '會加到你現在的清單裡。'}`,
+        [['ok', '還原', 'main'], ['cancel', '取消']]);
+      if (v !== 'ok') return;
+    }
+    if (dirty && !(await guardUnsaved('還原'))) return;   // 還原後會切到還原的那份，目前沒存的修改先處理
+    const pick = good.filter(l => ids.includes(l.id));
+    data.lists = pick;
+    for (const l of pick) await db.doc('lists/' + l.id).set(l.doc);
     if (data.defaults) await db.doc('settings/defaults').set(data.defaults);
     const snap = await db.collection('lists').orderBy('updated', 'desc').limit(200).get();
     lists = snap.docs.map(d => { const x = d.data(); return { id: d.id, title: x.title || '', date: x.date || '' }; });
