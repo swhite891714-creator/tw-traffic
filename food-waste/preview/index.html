@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f5f4a">
+<title>廚餘天數計算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE：只有幾個數字要填，答案最大
+   IDEA：計算機：填天數（和每天桶數或人數）→ 總桶數、總噸數
+   PICTURE：底下大大的合計
+   COLOUR and TYPE：深綠主色、橘色標假日；Noto Sans TC
+   LAYOUT：一張置中的卡片，電腦和手機都一樣好用 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f5f1,#0e1411);--card:light-dark(#fff,#17201b);--ink:light-dark(#15221b,#e4ede7);--mute:light-dark(#5f6d65,#98a79e);
+--line:light-dark(#dde4dd,#29342e);--g:light-dark(#1f5f4a,#5fbf98);--g2:light-dark(#e5f0ea,#1b3128);--o:light-dark(#c8702a,#f0a060);--o2:light-dark(#fcefe2,#382819);--on:light-dark(#fff,#0e1411)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:clamp(16px,5vw,48px) 14px}
+main{width:100%;max-width:560px}
+h1{margin:0 0 4px;font-size:clamp(26px,5vw,34px);font-weight:900;color:var(--g)}
+.sub{color:var(--mute);font-size:14px;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 1px 2px rgb(0 0 0/.04),0 6px 20px rgb(0 0 0/.06)}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;margin-bottom:16px}
+.seg button{flex:1;min-height:46px;border:0;border-radius:10px;background:none;font:inherit;font-weight:700;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--g);color:var(--on)}
+.seg button:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.box{border-radius:16px;padding:14px;background:var(--g2)}
+.box.we{background:var(--o2)}
+.box h2{margin:0 0 6px;font-size:17px;color:var(--g)}
+.box.we h2{color:var(--o)}
+.box h2 small{font-weight:400;font-size:12px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
+input{width:100%;min-height:52px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:24px;font-weight:900;text-align:center;color:inherit}
+input.sm{font-size:18px;min-height:46px}
+input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.line{text-align:center;font-size:13px;color:var(--mute);margin-top:8px;line-height:1.5}
+.line b{color:var(--ink)}
+[data-mode=bucket] .p,[data-mode=people] .b{display:none}
+.total{margin-top:16px;border-radius:18px;background:var(--g);color:var(--on);padding:18px;text-align:center}
+.total span{font-size:14px;opacity:.85}
+.total .n{font-size:clamp(52px,14vw,72px);font-weight:900;line-height:1.05}
+.total .n small{font-size:24px;margin-left:4px}
+.total .u{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;font-size:18px;font-weight:700;margin-top:4px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
+.set .full{grid-column:1/-1}
+.note{font-size:13px;color:var(--mute);margin-top:12px;line-height:1.7}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--o2);color:var(--o);font-weight:700;margin-left:6px;vertical-align:middle}
+@media(max-width:400px){.grid{gap:10px}.box{padding:12px}}
+</style>
+</head>
+<body>
+<main id="m" data-mode="bucket">
+  <h1>廚餘天數計算<span class="tag">預覽版</span></h1>
+  <p class="sub">填平日、假日各幾天，算出總共幾桶、幾噸（沒滿一桶以一桶計）</p>
+  <div class="card">
+    <div class="seg" role="group" aria-label="計算方式">
+      <button type="button" data-mode="bucket" aria-pressed="true">用每天桶數算</button>
+      <button type="button" data-mode="people" aria-pressed="false">用使用人數算</button>
+    </div>
+
+    <div class="grid">
+      <div class="box">
+        <h2>平日 <small>週一～五</small></h2>
+        <label for="wd">天數</label><input id="wd" type="number" min="0" inputmode="numeric" placeholder="0">
+        <div class="b"><label for="wdb">每天幾桶</label><input id="wdb" class="sm" type="number" min="0" inputmode="numeric"></div>
+        <div class="p"><label for="wdp">每天幾人</label><input id="wdp" class="sm" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+        <div class="line" id="wdl"></div>
+      </div>
+      <div class="box we">
+        <h2>假日 <small>週六、日</small></h2>
+        <label for="we">天數</label><input id="we" type="number" min="0" inputmode="numeric" placeholder="0">
+        <div class="b"><label for="web">每天幾桶</label><input id="web" class="sm" type="number" min="0" inputmode="numeric"></div>
+        <div class="p"><label for="wep">每天幾人</label><input id="wep" class="sm" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+        <div class="line" id="wel"></div>
+      </div>
+    </div>
+
+    <div class="total">
+      <span id="days">合計 0 天</span>
+      <div class="n" id="tb">0<small>桶</small></div>
+      <div class="u"><span id="tl">0 公升</span><span id="tt">0 噸</span></div>
+    </div>
+
+    <div class="set">
+      <div class="p full"><label for="pl">每人每天產生廚餘（公升）</label><input id="pl" class="sm" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="bl">一桶幾公升</label><input id="bl" class="sm" type="number" min="1" inputmode="numeric"></div>
+      <div><label for="den">每公升幾公斤</label><input id="den" class="sm" type="number" min="0.1" step="0.05" inputmode="decimal"></div>
+    </div>
+    <div class="note b">每天桶數預設：平日 1 桶、假日 2 桶（依先前的估算），可以直接改。桶數有小數會進位成整桶。<br>重量 ＝ 桶數 × 公升 × 每公升公斤（以滿桶計）。</div>
+    <div class="note p">每天桶數 ＝ 人數 × 每人公升 ÷ 一桶公升，沒滿一桶以一桶計。<br>每人 0.38 公升是用先前的資料推算：80～100 桌（以一桌 10 人、約 900 人）一週 12 桶 → 12 × 200 ÷ 7 ÷ 900 ≈ 0.38 公升，可以直接改。</div>
+  </div>
+</main>
+<script>
+{
+const $ = s => document.getElementById(s);
+const 進位 = v => Math.max(0, Math.ceil((+v || 0) - 1e-9)); // 沒滿一桶也算一桶
+const 整數 = v => Math.max(0, Math.round(+v || 0));
+const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('zh-TW', { maximumFractionDigits: d });
+// 預設值；這台裝置上次填的會記住
+const DEF = { mode: 'bucket', wd: '', we: '', wdb: 1, web: 2, wdp: '', wep: '', pl: 0.38, bl: 200, den: 0.75 };
+const FIELDS = Object.keys(DEF).filter(k => k !== 'mode');
+let V = DEF; try { V = { ...DEF, ...JSON.parse(localStorage.getItem('kw-days-p') || '{}') }; } catch {}
+FIELDS.forEach(k => { $(k).value = V[k]; });
+let mode = V.mode === 'people' ? 'people' : 'bucket';
+
+function calc() {
+  $('m').dataset.mode = mode;
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  const wd = 整數($('wd').value), we = 整數($('we').value);
+  const L = +$('bl').value || 200, den = +$('den').value || 0.75, pl = +$('pl').value || 0;
+  let wdb, web, wdNote = '', weNote = '';
+  if (mode === 'people') {
+    // 依人數：每天公升 → 換成桶，進位
+    const p1 = 整數($('wdp').value), p2 = 整數($('wep').value);
+    const l1 = p1 * pl, l2 = p2 * pl;
+    wdb = 進位(l1 / L); web = 進位(l2 / L);
+    wdNote = `${p1.toLocaleString('zh-TW')} 人 × ${pl} 公升 ＝ ${fmt(l1, 1)} 公升<br>→ 每天 <b>${wdb} 桶</b>`;
+    weNote = `${p2.toLocaleString('zh-TW')} 人 × ${pl} 公升 ＝ ${fmt(l2, 1)} 公升<br>→ 每天 <b>${web} 桶</b>`;
+  } else { wdb = 進位($('wdb').value); web = 進位($('web').value); }
+  const a = wd * wdb, b = we * web, tot = a + b;
+  $('wdl').innerHTML = (wdNote ? wdNote + '<br>' : '') + `${wd} 天 × ${wdb} 桶 ＝ <b>${a} 桶</b>`;
+  $('wel').innerHTML = (weNote ? weNote + '<br>' : '') + `${we} 天 × ${web} 桶 ＝ <b>${b} 桶</b>`;
+  $('days').textContent = `合計 ${wd + we} 天`;
+  $('tb').innerHTML = `${tot.toLocaleString('zh-TW')}<small>桶</small>`;
+  $('tl').textContent = `${(tot * L).toLocaleString('zh-TW')} 公升`;
+  $('tt').textContent = `${fmt(tot * L * den / 1000)} 噸`;
+  try { localStorage.setItem('kw-days-p', JSON.stringify({ mode, ...Object.fromEntries(FIELDS.map(k => [k, $(k).value])) })); } catch {}
+}
+document.addEventListener('input', calc);
+document.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mode = b.dataset.mode; calc(); } });
+calc();
+}
+</script>
+</body>
+</html>
