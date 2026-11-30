@@ -420,10 +420,16 @@ select.t{cursor:pointer}
 .page .foot .logo{height:34px;max-width:200px;background:right bottom/contain no-repeat;flex:none;width:170px}
 .page .foot .fl{min-width:0;display:flex;flex-direction:column;gap:3px}
 /* 頁尾 QR Code */
-.page .foot .fqr{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;margin-left:auto}
-.page .foot .fqr .qr{width:62px;height:62px;background:center/contain no-repeat;image-rendering:pixelated}
-.page .foot .fqr .qr.wait{background:repeating-linear-gradient(45deg,#eee 0 4px,#fff 4px 8px)}
-.page .foot .fqr span{font-size:9.5px;color:#555;white-space:nowrap}
+.page .fqr{display:flex;align-items:center;gap:8px;flex:none}
+.page .fqr .qr{width:var(--qs,62px);height:var(--qs,62px);flex:none;background:center/contain no-repeat;image-rendering:pixelated}
+.page .fqr .qr.wait{background:repeating-linear-gradient(45deg,#eee 0 4px,#fff 4px 8px)}
+.page .fqr .qtx{font-size:10.5px;line-height:1.45;color:#333;white-space:pre-wrap;max-width:190px}
+.page .foot .fqr.q-right{margin-left:auto;flex-direction:row-reverse;text-align:right}
+.page .foot .fqr.q-center{margin:0 auto}
+.page .foot .fqr.q-left{margin-right:8px}
+/* 放在頁面上方角落：疊在內容上面 */
+.page>.fqr.q-tr,.page>.fqr.q-tl{position:absolute;top:14px;z-index:3;background:rgba(255,255,255,.88);padding:4px;border-radius:6px}
+.page>.fqr.q-tr{right:18px;flex-direction:row-reverse;text-align:right}.page>.fqr.q-tl{left:18px}
 .page .foot .fr{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .page .foot .fmeta{font-size:11px;color:#555}
 .page .foot .finfo{font-size:11px;color:#333}
@@ -758,7 +764,7 @@ function priceText(p) {
   return `${l1} ${p.p1 || '未定'}　${l2} ${p.p2 || '未定'}`;
 }
 let PAGE_TOTAL = 1;   // 總頁數（頁碼用）
-const defaultFooter = () => ({ company: '', phone: '', line: '', web: '', addr: '', eff: '', tax: '', disclaimer: '', pageNo: 'off', legend: 'on', eolShade: 'on', qr: '', qrLabel: '', qrPages: 'all' });
+const defaultFooter = () => ({ company: '', phone: '', line: '', web: '', addr: '', eff: '', tax: '', disclaimer: '', pageNo: 'off', legend: 'on', eolShade: 'on', qr: '', qrLabel: '', qrPages: 'all', qrPos: 'right', qrSize: 'm' });
 // QR Code：用 qrcode-generator 產生（第一次用到才載入），做好的圖存起來重複用
 const qrCache = new Map(); let qrLoading = null;
 function ensureQr() {
@@ -772,13 +778,19 @@ function qrURL(text) {
   try { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'M'); q.addData(text); q.make(); const u = q.createDataURL(8, 2); qrCache.set(text, u); return u; }
   catch (e) { return ''; }
 }
-function qrBlock(F) {
+// where：'foot' 頁尾裡的位置（左／中／右）、'corner' 頁面角落（右上／左上）
+const QR_PX = { s: 50, m: 64, l: 84 };
+function qrBlock(F, where) {
   const t = (F.qr || '').trim(); if (!t) return '';
+  const pos = F.qrPos || 'right', corner = pos === 'tr' || pos === 'tl';
+  if ((where === 'corner') !== corner) return '';
+  if (where === 'foot' && !['left', 'center', 'right'].includes(pos) && !corner) return '';
   if (F.qrPages === 'first' && SHEET_NO !== 1) return '';
   if (F.qrPages === 'last' && SHEET_NO !== PAGE_TOTAL) return '';
-  const u = qrURL(t);
-  return `<div class="fqr"><div class="qr${u ? '' : ' wait'}" style='${u ? css(u) : ''}'></div>${(F.qrLabel || '').trim() ? `<span>${esc(F.qrLabel)}</span>` : ''}</div>`;
+  const u = qrURL(t), txt = (F.qrText !== undefined ? F.qrText : F.qrLabel) || '';   // 舊版的「下方小字」當說明文字用
+  return `<div class="fqr q-${pos}" style="--qs:${QR_PX[F.qrSize] || 64}px"><div class="qr${u ? '' : ' wait'}" style='${u ? css(u) : ''}'></div>${txt.trim() ? `<div class="qtx">${esc(txt.replace(/\s+$/, ''))}</div>` : ''}</div>`;
 }
+const qrCorner = () => qrBlock(Object.assign(defaultFooter(), doc.footer || {}), 'corner');
 function footHTML(items) {
   const logo = doc.logo ? src(doc.logo) : LOGO, F = Object.assign(defaultFooter(), doc.footer || {});
   // 這一頁用到的標記 → 標記說明（像原廠價格表的「新＝新品」）
@@ -787,8 +799,8 @@ function footHTML(items) {
   const meta = [F.eff ? `價格自 ${esc(F.eff)} 起生效` : '', F.tax ? `以上價格${esc(F.tax)}` : '', F.disclaimer ? esc(F.disclaimer) : ''].filter(Boolean).join('　');
   const info = [F.company && `<b>${esc(F.company)}</b>`, F.phone && `電話 ${esc(F.phone)}`, F.line && `LINE ${esc(F.line)}`, F.web && esc(F.web), F.addr && esc(F.addr)].filter(Boolean).join('　｜　');
   const pn = F.pageNo === 'on' ? `<div class="pno">第 ${SHEET_NO} 頁／共 ${PAGE_TOTAL} 頁</div>` : '';
-  return `<div class="foot"><div class="fl">${doc.note ? `<div class="note">${esc(doc.note)}</div>` : ''}${meta ? `<div class="fmeta">${meta}</div>` : ''}${legend ? `<div class="flegend">${legend}</div>` : ''}${info ? `<div class="finfo">${info}</div>` : ''}</div>
-    ${qrBlock(F)}<div class="fr"><div class="logo" style='${css(logo)}'></div>${pn}</div></div>`;
+  return `<div class="foot">${F.qrPos === 'left' ? qrBlock(F, 'foot') : ''}<div class="fl">${doc.note ? `<div class="note">${esc(doc.note)}</div>` : ''}${meta ? `<div class="fmeta">${meta}</div>` : ''}${legend ? `<div class="flegend">${legend}</div>` : ''}${info ? `<div class="finfo">${info}</div>` : ''}</div>
+    ${F.qrPos === 'center' || F.qrPos === 'right' || !F.qrPos ? qrBlock(F, 'foot') : ''}<div class="fr"><div class="logo" style='${css(logo)}'></div>${pn}</div></div>`;
 }
 // ===== 規格樣式：用主色算出表頭字色、項目字色、淡色底 =====
 const rgbOf = h => { const c = cleanColor(h); return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); };
@@ -929,7 +941,9 @@ function bgImageLayers(B, lay, paper) {
     }
   }
 }
-function bgHTML() {
+// 背景層最後加上「頁面角落」的 QR Code（每種頁面都有背景層，所以都會出現）
+function bgHTML() { return bgHTML0() + qrCorner(); }
+function bgHTML0() {
   const B = doc.bg || defaultBG();
   const L = [], lay = st => L.push(`<div class="bgl" style='${st}'></div>`);
   const paper = cleanColor(B.paper), d1 = cleanColor(B.deco1), d2 = cleanColor(B.deco2);
@@ -2558,8 +2572,12 @@ function renderEditor() {
     <div class="two"><div>${field('公司／店名', 'footer.company', F.company, { ph: '例：你的店名' })}</div><div>${field('電話', 'footer.phone', F.phone, { ph: '例：04-2345-6789' })}</div></div>
     <div class="two"><div>${field('LINE ID', 'footer.line', F.line, { ph: '例：@monkustom' })}</div><div>${field('網址', 'footer.web', F.web, { ph: '例：shop.example.com' })}</div></div>
     ${field('地址', 'footer.addr', F.addr, { ph: '選填' })}
-    <div class="two"><div>${field('QR Code 內容（網址、LINE 加好友連結）', 'footer.qr', F.qr || '', { ph: '例：https://lin.ee/xxxx' })}</div><div>${field('QR Code 下方小字', 'footer.qrLabel', F.qrLabel || '', { ph: '例：加 LINE 好友' })}</div></div>
-    ${(F.qr || '').trim() ? `<label class="f">QR Code 放在哪幾頁</label>${fseg('qrPages', [['all', '每一頁'], ['first', '只有第一頁'], ['last', '只有最後一頁']])}` : '<p class="hint" style="margin:4px 0 0">填了內容，頁尾右下角就會印一個 QR Code，客人手機一掃就能加 LINE 或打開賣場。</p>'}
+    ${field('QR Code 內容（網址、LINE 加好友連結）', 'footer.qr', F.qr || '', { ph: '例：https://lin.ee/xxxx' })}
+    ${(F.qr || '').trim() ? `${field('QR Code 旁邊的說明文字（讓客人知道掃了會看到什麼，可多行）', 'footer.qrText', F.qrText !== undefined ? F.qrText : (F.qrLabel || ''), { area: true, ph: '例：掃描加入 LINE 官方帳號\n查詢即時庫存、直接下單' })}
+    <label class="f">QR Code 位置</label>${fseg('qrPos', [['left', '頁尾左邊'], ['center', '頁尾中間'], ['right', '頁尾右邊'], ['tl', '頁面左上角'], ['tr', '頁面右上角']])}
+    <div class="two"><div><label class="f">大小</label>${fseg('qrSize', [['s', '小'], ['m', '中'], ['l', '大']])}</div>
+    <div><label class="f">放在哪幾頁</label>${fseg('qrPages', [['all', '每一頁'], ['first', '只有第一頁'], ['last', '只有最後一頁']])}</div></div>
+    <p class="hint" style="margin:4px 0 0">放在上方角落時會疊在內容上面；如果蓋到標題或圖片，改放頁尾，或把大小調小。</p>` : '<p class="hint" style="margin:4px 0 0">填了內容就會印出 QR Code，可以選位置、大小，旁邊再加一段說明。</p>'}
     <div class="two"><div><label class="f">頁碼</label>${fseg('pageNo', [['on', '印「第 1 頁／共 3 頁」'], ['off', '不印']])}</div>
     <div><label class="f">標記說明</label>${fseg('legend', [['on', '頁尾列出這頁用到的標記'], ['off', '不列']])}</div></div>
     <label class="f">「停產」的產品</label>${fseg('eolShade', [['on', '整個變灰（像原廠表的網底）'], ['off', '照常顯示']])}</div>`;
@@ -3161,6 +3179,8 @@ document.addEventListener('change', e => {
   if (t.dataset && t.dataset.pb) { pbState[t.dataset.pb] = t.value; if (t.tagName === 'SELECT') renderEditor(); }
 }, true);
 document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.pb === 'v') pbState.v = t.value; }, true);
+// QR Code 內容填好（離開欄位）時重畫編輯區，位置、大小、說明文字的設定才會出現
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.path === 'footer.qr') renderEditor(); }, true);
 // ===== 事件 =====
 $('#ed').addEventListener('input', e => {
   const t = e.target; if (!t.dataset.path) return;
