@@ -712,6 +712,16 @@ html.ds-wood #navBack{background:rgba(255,255,255,.14);border-color:rgba(255,240
 html.mk-1 .top h1 .homebtn,html.mk-4 .top h1 .homebtn{gap:12px}
 .homebtn:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .homebtn:active{opacity:.7}
+
+/* 左下角「上一頁」：單手拿手機時大拇指按得到；跟上方返回鍵一起出現 */
+#navFab{position:fixed;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:40;display:inline-flex;align-items:center;gap:4px;height:48px;padding:0 16px 0 10px;border-radius:999px;border:0;background:var(--accent);color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px -6px rgba(60,35,15,.55),0 2px 4px rgba(0,0,0,.12);-webkit-tap-highlight-color:transparent}
+#navFab svg{width:22px;height:22px}
+#navFab:active{transform:scale(.94)}
+#navFab[hidden]{display:none}
+body.noscroll #navFab{display:none}
+/* 有「上一頁」時，「置頂」移到右下角，兩顆左右分開 */
+body.hasback #toTop{left:auto;right:max(14px,env(safe-area-inset-right,0px));margin:0}
+@media (min-width:1100px){#navFab{left:max(24px,calc(50% - 640px + 32px));bottom:28px}body.hasback #toTop{right:max(24px,calc(50% - 640px + 32px))}}
 </style>
 </head>
 <body>
@@ -727,7 +737,7 @@ html.mk-1 .top h1 .homebtn,html.mk-4 .top h1 .homebtn{gap:12px}
 })();
 </script>
 <div class="wrap">
-  <div class="top"><h1><button type="button" id="homeLink" class="homebtn" title="回首頁" aria-label="回首頁"><img class="mklogo" src="mk-logo.png" alt="MonKustom Enterprise Co." width="1000" height="299"><span class="mkt">庫存查詢</span></button></h1><span class="status" id="status">讀取中…</span></div>
+  <div class="top"><h1><img class="mklogo" src="mk-logo.png" alt="MonKustom Enterprise Co." width="1000" height="299"><span class="mkt">庫存查詢</span></h1><span class="status" id="status">讀取中…</span></div>
   <div class="dock">
     <div class="sbrow"><button type="button" id="navBack" hidden aria-label="返回剛剛看的畫面"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>返回</span><small id="navBackT"></small></button>
     <div class="sbox">
@@ -796,7 +806,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-11-30.1';
+const PAGE_VER='2026-11-30.2';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
@@ -1262,12 +1272,14 @@ function navRestore(){
   render();renderCons();navBusy=false;paintBack();
   requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,s.y)));
 }
-function paintBack(){const b=$('navBack');if(!b)return;const s=NAV[NAV.length-1];b.hidden=!s;if(s)$('navBackT').textContent=navLabel(s)}
+function paintBack(){const b=$('navBack');if(!b)return;const s=NAV[NAV.length-1];b.hidden=!s;const f=$('navFab');if(f){f.hidden=!s;f.setAttribute('aria-label',s?'返回 '+navLabel(s):'返回上一頁')}document.body.classList.toggle('hasback',!!s);if(s)$('navBackT').textContent=navLabel(s)}
 // 返回鍵：有寫進瀏覽器紀錄就走瀏覽器的上一頁（手機返回手勢也一樣），沒有就直接還原
 function navGoBack(){if(!NAV.length)return;if(navHist){try{history.back();return}catch(e){}}navRestore()}
 window.addEventListener('popstate',()=>{if(NAV.length)navRestore()});
 // 標題列的公司 Logo：按下去回首頁
-$('navBack').onclick=navGoBack;$('homeLink').onclick=e=>{e.preventDefault();goHome()};
+$('navBack').onclick=navGoBack;
+// 左下角「上一頁」在頁面最後面才出現，用整頁的點擊來接（它本身是真的按鈕，手機點得到）
+document.addEventListener('click',e=>{if(e.target.closest('#navFab'))navGoBack()});
 function goHome(){navPush();fBrand='';fType='';statusF='';$('q').value='';showAll=false;fItemK=-1;setView('stock');render();renderCons();window.scrollTo(0,0)}
 
 /* ---------- 事件 ---------- */
@@ -1593,6 +1605,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
   addEventListener('popstate',()=>{if(!bg.hidden){pushed=false;close()}});
 })();
 </script>
+<button type="button" id="navFab" hidden aria-label="返回上一頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>上一頁</span></button>
 <button type="button" id="toTop" aria-label="回到最上面" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l7-7 7 7"/><path d="M12 4v16"/></svg>置頂</button>
 <script>
 // 一鍵回到最上面：往下捲超過一個畫面才出現
