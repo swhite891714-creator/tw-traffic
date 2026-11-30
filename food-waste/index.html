@@ -95,7 +95,7 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
       <div><label for="den">每公升幾公斤</label><input id="den" class="sm" type="number" min="0.1" step="0.05" inputmode="decimal"></div>
     </div>
     <div class="note b">每天桶數預設：平日 1 桶、假日 2 桶（依先前的估算），可以直接改。桶數有小數會進位成整桶。<br>重量 ＝ 桶數 × 公升 × 每公升公斤（以滿桶計）。</div>
-    <div class="note p">每天桶數 ＝ 人數 × 每人公升 ÷ 一桶公升，沒滿一桶以一桶計。<br>每人 0.38 公升是用先前的資料推算：80～100 桌（以一桌 10 人、約 900 人）一週 12 桶 → 12 × 200 ÷ 7 ÷ 900 ≈ 0.38 公升，可以直接改。</div>
+    <div class="note p">每天桶數 ＝ 人數 × 每人公升 ÷ 一桶公升，沒滿一桶以一桶計。<br>每人每天預設 0.5 公升，可以直接改。</div>
   </div>
 </main>
 <div class="toast" id="toast" role="status"></div>
@@ -106,9 +106,11 @@ const 進位 = v => Math.max(0, Math.ceil((+v || 0) - 1e-9)); // 沒滿一桶也
 const 整數 = v => Math.max(0, Math.round(+v || 0));
 const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('zh-TW', { maximumFractionDigits: d });
 // 預設值；這台裝置上次填的會記住
-const DEF = { mode: 'bucket', wd: '', we: '', wdb: 1, web: 2, wdp: '', wep: '', pl: 0.38, bl: 200, den: 0.75 };
+const DEF = { mode: 'bucket', wd: '', we: '', wdb: 1, web: 2, wdp: '', wep: '', pl: 0.5, bl: 200, den: 0.75 };
 const FIELDS = Object.keys(DEF).filter(k => k !== 'mode');
 let V = DEF; try { V = { ...DEF, ...JSON.parse(localStorage.getItem('kw-days') || '{}') }; } catch {}
+// 舊版預設每人 0.38 公升，沒改過的人自動換成新預設 0.5
+if (String(V.pl) === '0.38') V.pl = DEF.pl;
 FIELDS.forEach(k => { $(k).value = V[k]; });
 let mode = V.mode === 'people' ? 'people' : 'bucket';
 
