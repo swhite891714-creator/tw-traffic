@@ -205,6 +205,10 @@ textarea.t{min-height:70px;resize:vertical}
 .tsize label{display:grid;grid-template-columns:3em 1fr 6.5em;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
 .tsize input{accent-color:var(--red);height:28px}.tsize em{font-style:normal;text-align:right}
 .rng{display:flex;align-items:center;gap:10px}.rng input{flex:1;accent-color:var(--red);height:32px}.rng span{width:44px;text-align:right;font-size:14px;color:var(--sub)}
+/* 滑桿旁的數字輸入框：直接打數字，滑桿跟著動 */
+input.rnum{flex:0 0 64px!important;width:64px;height:30px!important;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--field);font-size:14px;text-align:right;color:var(--ink);accent-color:auto}
+.rnumu,.rng .rnumu{font-size:13px;color:var(--sub);min-width:14px;width:auto!important;text-align:left!important}
+.hasnum > [data-rv]{display:none!important}
 .segs button{flex:1;border:0;border-left:1px solid var(--line);background:var(--field);min-height:40px;padding:0 6px;font-size:14px}
 .segs button:first-child{border-left:0}.segs button.on{background:var(--ink);color:var(--panel);font-weight:700}
 .sws{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -4195,6 +4199,39 @@ setStatus('連線中…');
   };
 })();
 }
+
+// ===== 滑桿旁邊的數字框：可以直接輸入數字（範圍、間隔跟滑桿一樣），兩邊同步 =====
+(function () {
+  const unitOf = r => { const rv = r.parentElement && r.parentElement.querySelector('[data-rv]'); return rv ? (rv.dataset.unit || '%') : ''; };
+  function enhance() {
+    document.querySelectorAll('input[type=range]:not([data-rnum])').forEach(r => {
+      r.dataset.rnum = '1';
+      const n = document.createElement('input');
+      n.type = 'number'; n.className = 'rnum'; n.min = r.min; n.max = r.max; n.step = r.step || 1; n.value = r.value;
+      n.setAttribute('aria-label', (r.getAttribute('aria-label') || '數值') + '（輸入數字）'); n.title = `可以直接輸入 ${r.min}～${r.max}`;
+      const u = document.createElement('span'); u.className = 'rnumu'; u.textContent = unitOf(r);
+      r.after(n, u); r.parentElement.classList.add('hasnum');
+    });
+  }
+  // 打數字：在範圍內就馬上套用（等同拉滑桿）；離開或按 Enter 時超出範圍的自動拉回最近的值
+  const apply = (n, clamp) => {
+    const r = n.previousElementSibling; if (!r || r.type !== 'range') return;
+    let v = parseFloat(n.value); if (isNaN(v)) { if (clamp) n.value = r.value; return; }
+    const lo = +r.min, hi = +r.max;
+    if (v < lo || v > hi) { if (!clamp) return; v = Math.max(lo, Math.min(hi, v)); n.value = v; }
+    if (String(r.value) === String(v)) return;
+    r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.classList && t.classList.contains('rnum')) { e.stopPropagation(); apply(t, false); return; }
+    if (t.type === 'range') { const n = t.nextElementSibling; if (n && n.classList.contains('rnum') && document.activeElement !== n) n.value = t.value; }
+  }, true);
+  document.addEventListener('change', e => { if (e.target.classList && e.target.classList.contains('rnum')) { e.stopPropagation(); apply(e.target, true); } }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('rnum')) { apply(e.target, true); e.target.blur(); } });
+  let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; enhance(); }); }).observe(document.body, { childList: true, subtree: true });
+  enhance();
+})();
 </script>
 </body>
 </html>
