@@ -4033,6 +4033,18 @@ const pdfImgCache = new Map();
 const PDF_Q = { high: { dpi: 300, scale: 3, q: 0.92, pq: 0.92 }, std: { dpi: 220, scale: 2.2, q: 0.85, pq: 0.86 }, small: { dpi: 150, scale: 1.6, q: 0.75, pq: 0.78 } };
 const pdfQ = () => PDF_Q[doc.pdfQuality] || PDF_Q.std;
 // needPx：這張照片在紙上實際需要的像素（照紙上大小算，不放超過需要的解析度，檔案才不會太大）
+async function pdfImageCover(u, wmm, hmm, dpi) {
+  try {
+    const img = await loadImg(u), iw = img.naturalWidth, ih = img.naturalHeight;
+    let W = Math.round(wmm / 25.4 * dpi), H = Math.round(hmm / 25.4 * dpi);
+    const cap = Math.min(1, 2000 / Math.max(W, H)); W = Math.max(1, Math.round(W * cap)); H = Math.max(1, Math.round(H * cap));
+    const k = Math.max(W / iw, H / ih), sw = W / k, sh = H / k;   // 原圖要取的範圍（置中）
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, W, H);
+    return { data: c.toDataURL('image/jpeg', pdfQ().pq), alias: 'cov' + (pdfImgCache.size + Math.random()) };
+  } catch (e) { return null; }
+}
 async function pdfImage(u, needPx) {
   const Q = pdfQ(), want = Math.max(240, Math.min(2000, Math.round((needPx || 2000) / 50) * 50));
   const key = u + '|' + want + '|' + Q.pq;
@@ -4093,10 +4105,10 @@ async function makePdf() {
       btn.textContent = `製作中 ${i + 1}/${els.length}`;
       const el = els[i], base = el.getBoundingClientRect();
       // 1. 記下每張照片的位置與圖檔，然後先藏起來（照片不跟著整頁轉圖，避免變糊）
-      const photos = [...el.querySelectorAll('.pic, .lt .im')].map(box => {
+      const photos = [...el.querySelectorAll('.pic, .lt .im, .fi .im')].map(box => {
         const m = /url\("?([^")]+)"?\)/.exec(box.style.backgroundImage || '');
         const r = box.getBoundingClientRect();
-        return m ? { url: m[1], x: (r.left - base.left) * MM, y: (r.top - base.top) * MM, w: r.width * MM, h: r.height * MM, box } : null;
+        return m ? { url: m[1], x: (r.left - base.left) * MM, y: (r.top - base.top) * MM, w: r.width * MM, h: r.height * MM, box, cover: !!box.closest('.fi.cover') } : null;
       }).filter(Boolean);
       photos.forEach(ph => { ph.box.style.backgroundImage = 'none'; });
       // 2. 文字、線條、標題用 3 倍解析度轉成底圖
@@ -4107,6 +4119,8 @@ async function makePdf() {
       // 3. 照片用高解析原圖直接放到對應位置（完整顯示、置中，跟畫面一樣）
       for (const ph of photos) {
         const need = Math.max(ph.w, ph.h) / 25.4 * Q.dpi;   // 紙上大小（mm）→ 需要的像素
+        // 空白頁「裁切填滿」的圖：照畫面裁好再放，剛好填滿框
+        if (ph.cover) { const ci = await pdfImageCover(ph.url, ph.w, ph.h, Q.dpi); if (ci) pdf.addImage(ci.data, 'JPEG', ph.x, ph.y, ph.w, ph.h, ci.alias, 'NONE'); continue; }
         const im = await pdfImage(ph.url, need);
         if (!im) continue;
         const k = Math.min(ph.w / im.w, ph.h / im.h), w = im.w * k, h = im.h * k;
