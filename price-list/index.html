@@ -4208,6 +4208,13 @@ const pdfImgCache = new Map();
 const PDF_Q = { high: { dpi: 300, scale: 3, q: 0.92, pq: 0.92 }, std: { dpi: 220, scale: 2.2, q: 0.85, pq: 0.86 }, small: { dpi: 150, scale: 1.6, q: 0.75, pq: 0.78 } };
 const pdfQ = () => PDF_Q[doc.pdfQuality] || PDF_Q.std;
 // needPx：這張照片在紙上實際需要的像素（照紙上大小算，不放超過需要的解析度，檔案才不會太大）
+// QR Code 內容是網址才加連結（沒寫 https:// 的網址自動補上）；不是網址的文字就不加
+function qrLinkURL(t) {
+  if (!t) return '';
+  if (/^(https?:|mailto:|tel:|line:)/i.test(t)) return t;
+  if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(t)) return 'https://' + t;
+  return '';
+}
 async function pdfImageCover(u, wmm, hmm, dpi) {
   try {
     const img = await loadImg(u), iw = img.naturalWidth, ih = img.naturalHeight;
@@ -4292,6 +4299,9 @@ async function makePdf() {
       const c = await html2canvas(el, { scale: Q.scale, scrollX: 0, scrollY: 0, x: 0, y: 0, useCORS: true, backgroundColor: '#ffffff', logging: false, width: 794, height: 1123, windowWidth: 794 });
       if (i) pdf.addPage();
       pdf.addImage(c.toDataURL('image/jpeg', Q.q), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+      // QR Code 那一塊（含說明文字）加超連結：在 PDF 裡點一下就打開網址
+      const qu = qrLinkURL(((doc.footer || {}).qr || '').trim());
+      if (qu) el.querySelectorAll('.fqr').forEach(q => { const r = q.getBoundingClientRect(); pdf.link((r.left - base.left) * MM, (r.top - base.top) * MM, r.width * MM, r.height * MM, { url: qu }); });
       // 3. 照片用高解析原圖直接放到對應位置（完整顯示、置中，跟畫面一樣）
       for (const ph of photos) {
         const need = Math.max(ph.w, ph.h) / 25.4 * Q.dpi;   // 紙上大小（mm）→ 需要的像素
