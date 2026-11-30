@@ -348,6 +348,10 @@ select.t{cursor:pointer}
 .prod.c .model{font-size:21px}
 .prod.c .price{font-size:14px;margin:0}
 .prod.c .kv{display:grid;grid-template-columns:1fr 1fr;border-top:2px solid var(--sa)}
+/* 自由文字規格：貼什麼印什麼 */
+.prod .stxt{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.55;color:#222;border-top:2px solid var(--sa);padding-top:6px}
+.page.fs-c .prod .stxt{font-size:var(--fs)!important}
+.stxta{min-height:260px;font-size:14px;line-height:1.55}
 .prod.c .kv div{font-size:12px;line-height:1.4;padding:4px 8px 4px 0;border-bottom:1px solid #e3e3e3}
 .prod.c .kv b{color:var(--sk);margin-right:6px;font-weight:700;background:var(--kb);padding:0 4px;border-radius:3px}
 /* 單欄條列 */
@@ -1223,7 +1227,7 @@ function specRefProduct() {
 // 把一個產品的規格（含 Claude 濃縮過的版本）照參考產品的順序排好；回傳有沒有變動
 function orderProductSpecs(p, ref) {
   ref = ref || specRefFor(p);
-  if (!ref || ref === p || isSolo(p)) return false;
+  if (!ref || ref === p || isSolo(p) || p.specRaw) return false;
   const before = JSON.stringify(p.specs);
   const oldRows = filledRows(p);
   p.specs = orderRowsBy(p.specs, filledRows(ref).map(r => r[0]));
@@ -1304,7 +1308,7 @@ function groupByTemplate(rows, T, n) {
 // 這個產品是不是跟著參考產品排：
 // 預設都跟（「新抓取或濃縮的規格」設成「保持網頁上的順序」時，要按過「照參考排序」才跟）；手動移動過規格就改照自己的
 function followsRef(p, ref) {
-  if (!ref || ref === p || isSolo(p) || (p.moved && p.moved.length)) return false;
+  if (!ref || ref === p || isSolo(p) || p.specRaw || p.specFreeOn || (p.moved && p.moved.length)) return false;
   if (doc.specAutoOrder === 'off' && !p.followRef) return false;
   return filledRows(p).length > 0;
 }
@@ -1321,7 +1325,12 @@ function fitStale(p, n) {
   return f.tpl !== tplSig(T);
 }
 // 對外使用：最後真正印出的列
+// 自由文字規格
+const specTextHTML = p => `<div class="stxt">${(p.specText || '').trim() ? esc(p.specText.replace(/\s+$/, '')) : '<span class="ph">在左邊的自由文字框貼上規格</span>'}</div>`;
 function fitInfo(p) {
+  if (p && p.specFreeOn) return { rows: [], state: 'exact', n: 0, raw: true };
+  // 原樣模式：這個產品規格表裡有填的列，全部照順序印出
+  if (p && p.specRaw) return { rows: colorLast(filledRows(p)), state: 'exact', n: 0, raw: true };
   const F = fitInfoRaw(p);
   return Object.assign({}, F, { rows: colorLast(F.rows) });
 }
@@ -1759,7 +1768,7 @@ function prodCompactHTML(p) {
   return `<div class="prod c${prodCls(p)}"${prodSty(p)}>${picsHTML(p)}<div class="pr">
     <div class="mh">${modelHTML(p)}
     <div class="price">${priceHTML(p)}</div></div>
-    <div class="kv">${kv}</div></div></div>`;
+    ${p.specFreeOn ? specTextHTML(p) : `<div class="kv">${kv}</div>`}</div></div>`;
 }
 // 單欄條列版產品區塊
 function prodListHTML(p) {
@@ -1770,7 +1779,7 @@ function prodListHTML(p) {
   return `<div class="prod c l${prodCls(p)}"${prodSty(p)}>${picsHTML(p)}<div class="pr">
     <div class="mh">${modelHTML(p)}
     <div class="price">${priceHTML(p)}</div></div>
-    <ul class="sl">${li}</ul></div></div>`;
+    ${p.specFreeOn ? specTextHTML(p) : `<ul class="sl">${li}</ul>`}</div></div>`;
 }
 // 一個產品區塊：左邊圖片、右邊型號／價格／規格表
 function prodBlockHTML(p) {
@@ -1785,7 +1794,7 @@ function prodBlockHTML(p) {
     ${modelHTML(p)}
     <div class="price">${priceHTML(p)}</div>
     ${bul.length ? `<ul class="bul">${bul.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
-    ${table}</div></div>`;
+    ${p.specFreeOn ? specTextHTML(p) : table}</div></div>`;
 }
 // 產品頁：放一個或多個產品區塊
 function prodPageHTML(items, dense, title) {
@@ -2590,6 +2599,10 @@ function renderEditor() {
       <div class="spechd"><label class="f">規格表（項目 / 內容，重要的放前面）</label>
         <span class="sbtns"><button class="btn sm" data-act="condense" data-i="${i}" ${st.busy || !sample || !p.specs.some(r => (r[1] || '').trim()) ? 'disabled' : ''}>✦ 濃縮規格</button>
         <button class="btn sm danger" data-act="clearSpecs" data-i="${i}" ${st.busy || isBlankSpecs(p.specs) ? 'disabled' : ''}>清除規格</button></span></div>
+      <label class="f">規格怎麼印</label>
+      <div class="segs segw spk"><button class="${!p.specRaw && !p.specFreeOn ? 'on' : ''}" data-act="pspecRaw" data-i="${i}" data-v="">照模板整理</button><button class="${p.specRaw && !p.specFreeOn ? 'on' : ''}" data-act="pspecRaw" data-i="${i}" data-v="1">逐列原樣全部印</button><button class="${p.specFreeOn ? 'on' : ''}" data-act="pspecRaw" data-i="${i}" data-v="text">自由文字（貼什麼印什麼）</button></div>
+      <p class="hint" style="margin:4px 0 8px">${p.specFreeOn ? '直接貼上或打字，換行、空白、符號都照原樣印在規格位置，不分項目、不套任何排版規則。' : p.specRaw ? '規格表有填的每一列都照順序印出來，不對齊參考產品、不照分類重排、不限列數（顏色仍放最後）。' : '會照分類邏輯排、對齊參考產品，並依「規格表」設定的列數合併。'}</p>
+      ${p.specFreeOn ? `<textarea class="t stxta" data-path="pages.${i}.specText" spellcheck="false" placeholder="把規格整段貼在這裡，例如：&#10;功率 40W、12 吋喇叭&#10;重量 23 kg&#10;‧ 內建彈簧殘響&#10;‧ 附雙鍵腳踏開關">${esc(p.specText || '')}</textarea>` : `
       <div class="catrow"><label class="f" style="margin:0">產品分類</label>
         <select class="t" data-act="pcat" data-i="${i}" aria-label="產品分類">
           <option value="" ${!p.cat ? 'selected' : ''}>自動判斷${detectCat(p) ? '（' + esc(catById(detectCat(p)).name) + '）' : '（判斷不出來）'}</option>
@@ -2603,12 +2616,12 @@ function renderEditor() {
       ${fitBoxHTML(p, i)}
       <div class="segs specmode"><button class="${specBulk[p.id] ? '' : 'on'}" data-act="specMode" data-i="${i}" data-v="rows">逐列輸入</button><button class="${specBulk[p.id] ? 'on' : ''}" data-act="specMode" data-i="${i}" data-v="bulk">整段貼上</button></div>
       ${specBulk[p.id] ? `<div class="bulkbox">
-        <p class="hint">每行一項，項目和內容中間用「：」、Tab 或「｜」隔開。可以直接從官網、型錄、Excel 複製整段貼上，表格的標題列會自動略過；也可以在這裡直接修改現有的規格。</p>
+        <p class="hint">格式不拘：「項目：內容」、Tab、｜、Excel／網頁表格、一行項目一行內容都可以，表格的標題列會自動略過。套用後會照你貼的順序全部印出。</p>
         <textarea class="t bulkta" data-bulk="${i}" rows="12" spellcheck="false" placeholder="類型：綜合效果器&#10;效果數量：170 種效果&#10;輸入：AUX IN&#10;重量：1.2 kg&#10;顏色：黑色">${esc(specBulk[p.id].text)}</textarea>
         <p class="hint bulkcount" data-bulkcount="${i}">${bulkCountText(specBulk[p.id].text)}</p>
         <div class="frow"><button class="btn main sm" data-act="bulkApply" data-i="${i}">套用到規格表</button><button class="btn sm" data-act="specMode" data-i="${i}" data-v="rows">取消</button></div>
       </div>` : `<div class="specs">${specs}</div>
-      <button class="btn sm" data-act="specAdd" data-i="${i}">＋ 新增一列</button>`}
+      <button class="btn sm" data-act="specAdd" data-i="${i}">＋ 新增一列</button>`}`}
       <p class="warn" data-warn="${i}"></p></div>`;
   }).join('');
   const org = `<div class="sec" data-sk="s:org"><h2>頁面排列<span class="tag">共 ${sheets.length} 頁</span></h2><div id="orgBody">${orgHTML()}</div></div>`;
@@ -3010,7 +3023,7 @@ function bulkCountText(txt) {
   const empty = rows.filter(r => !r[1]).length;
   return `會填入 <b>${rows.length}</b> 列規格${empty ? `（其中 ${empty} 列還沒填內容）` : ''}` + (bad.length ? `；<span class="bad">第 ${bad.slice(0, 8).join('、')}${bad.length > 8 ? '…' : ''} 行讀不到</span>（項目和內容中間要用冒號、Tab 或「｜」隔開）` : '')
     + (joined.length ? `；第 ${joined.slice(0, 8).join('、')}${joined.length > 8 ? '…' : ''} 行看不出項目，已接在上一列內容後面` : '')
-    + (targetN() && rows.length > targetN() ? `<br><span class="bad">目前設定每個產品只印 ${targetN()} 列，多的規格會被合併或不印出來。</span> <button class="btn sm" data-act="bulkAllRows">改成全部印出</button>` : '');
+    + '<br>套用後：照你貼的順序，<b>全部原樣印出</b>（不會套用預設模板、不限列數）。';
 }
 document.addEventListener('input', e => {
   const ta = e.target.closest && e.target.closest('textarea[data-bulk]'); if (!ta) return;
@@ -3189,17 +3202,25 @@ $('#ed').addEventListener('click', e => {
       else { delete specBulk[q.id]; renderEditor(); }
       return;
     }
+    case 'pspecRaw': {
+      const q = P[i];
+      if (b.dataset.v === 'text') {
+        // 第一次切到自由文字：把現有規格轉成文字放進去，不用重打
+        if (!(q.specText || '').trim()) q.specText = specsToText(q.specs.filter(r => (r[1] || '').trim()));   // 只帶有填內容的列
+        q.specFreeOn = true; toast('這個產品的規格改成自由文字：貼什麼印什麼'); break;
+      }
+      q.specFreeOn = false; q.specRaw = b.dataset.v === '1';
+      if (!q.specRaw) { const C = catById(catOf(q)); if (C && doc.specAutoOrder !== 'off') { q.specs = orderByCat(q.specs, C.id); delete q.moved; } }
+      toast(q.specRaw ? '這個產品改成照原樣全部印' : '這個產品改回照模板整理'); break;
+    }
     case 'bulkAllRows': doc.maxRows = 'all'; toast('已改成「照規格表全部印」：每個產品的規格都會全部印出'); fitAll(false); break;
     case 'bulkApply': {   // 整段貼上 → 規格表
       const q = P[i], ta = document.querySelector(`[data-bulk="${i}"]`), { rows, bad } = parseSpecBulk(ta ? ta.value : '');
       if (!rows.some(r => r[1])) { toast('沒有讀到規格：每行要是「項目：內容」'); return; }
       q._undo = { model: q.model, specs: JSON.parse(JSON.stringify(q.specs)), cat: q.cat };   // 可以按「↶ 復原成上一次的規格」
-      q.specs = rows; delete q.moved;
-      const C = catById(catOf(q));
-      if (C && doc.specAutoOrder !== 'off') q.specs = orderByCat(q.specs, C.id);   // 照分類邏輯排（顏色固定最後）
-      else q.specs = colorLast(q.specs);
+      q.specs = colorLast(rows); delete q.moved; q.specRaw = true;   // 照貼上的順序原樣全部印（顏色固定最後）
       delete specBulk[q.id];
-      toast(`已填入 ${rows.filter(r => r[1]).length} 列規格${C ? `，分類「${C.name}」，已照邏輯排好` : ''}${targetN() && rows.length > targetN() ? `。注意：目前只印 ${targetN()} 列，要全部印出請到「規格表」把列數改成「照規格表全部印」` : ''}`);
+      toast(`已照你貼的內容填入 ${rows.filter(r => r[1]).length} 列，會全部照原樣印出`);
       break;
     }
     case 'specAdd': P[i].specs.push(['', '']); break;
@@ -3225,7 +3246,7 @@ $('#ed').addEventListener('click', e => {
     }
     case 'catOrderAll': {
       let c = 0;
-      P.forEach(q => { const C = catById(catOf(q)); if (!C || isSolo(q)) return; const b0 = JSON.stringify(q.specs); q.specs = orderByCat(q.specs, C.id); delete q.moved; if (JSON.stringify(q.specs) !== b0) c++; });
+      P.forEach(q => { const C = catById(catOf(q)); if (!C || isSolo(q) || q.specRaw) return; const b0 = JSON.stringify(q.specs); q.specs = orderByCat(q.specs, C.id); delete q.moved; if (JSON.stringify(q.specs) !== b0) c++; });
       toast(c ? `已把 ${c} 個產品照各自分類的邏輯排好` : '全部產品都已經是分類的排列順序');
       setTimeout(() => fitAll(false), 0); break;
     }
@@ -3646,7 +3667,7 @@ const fitRun = { busy: false, done: 0, total: 0, msg: '' };
 async function fitAll(force) {
   const n = targetN();
   if (!n || !sample || fitRun.busy) return;
-  const todo = doc.pages.filter(p => !isSolo(p)).filter(p => {
+  const todo = doc.pages.filter(p => !isSolo(p) && !p.specRaw && !p.specFreeOn).filter(p => {
     const F = fitInfo(p), st = F.state, f = p.fit && p.fit[n], cid = catOf(p);
     const triedNow = F.waiting && f && cid && f.cat === cid + ':' + CAT_RULE_VER;   // 已照目前規則整理過：不再自動重叫（預覽仍照段落顯示）
     return force ? filledRows(p).length && filledRows(p).length !== n : (!triedNow && (st === 'auto' || st === 'few' || fitStale(p, n)));
