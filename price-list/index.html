@@ -423,7 +423,7 @@ select.t{cursor:pointer}
 .page .fqr{display:flex;align-items:center;gap:8px;flex:none}
 .page .fqr .qr{width:var(--qs,62px);height:var(--qs,62px);flex:none;background:center/contain no-repeat;image-rendering:pixelated}
 .page .fqr .qr.wait{background:repeating-linear-gradient(45deg,#eee 0 4px,#fff 4px 8px)}
-.page .fqr .qtx{font-size:10.5px;line-height:1.45;color:#333;white-space:pre-wrap;max-width:190px}
+.page .fqr .qtx{font-size:var(--qt,10.5px);line-height:1.45;color:#333;white-space:pre-wrap;max-width:300px}
 .page .foot .fqr.q-right{margin-left:auto;flex-direction:row-reverse;text-align:right}
 .page .foot .fqr.q-center{margin:0 auto}
 .page .foot .fqr.q-left{margin-right:8px}
@@ -764,7 +764,7 @@ function priceText(p) {
   return `${l1} ${p.p1 || '未定'}　${l2} ${p.p2 || '未定'}`;
 }
 let PAGE_TOTAL = 1;   // 總頁數（頁碼用）
-const defaultFooter = () => ({ company: '', phone: '', line: '', web: '', addr: '', eff: '', tax: '', disclaimer: '', pageNo: 'off', legend: 'on', eolShade: 'on', qr: '', qrLabel: '', qrPages: 'all', qrPos: 'right', qrSize: 'm' });
+const defaultFooter = () => ({ company: '', phone: '', line: '', web: '', addr: '', eff: '', tax: '', disclaimer: '', pageNo: 'off', legend: 'on', eolShade: 'on', qr: '', qrLabel: '', qrPages: 'all', qrPos: 'right', qrSize: 'm', qrPx: '64', qrTextSize: 'm', qrTextPx: '10.5' });
 // QR Code：用 qrcode-generator 產生（第一次用到才載入），做好的圖存起來重複用
 const qrCache = new Map(); let qrLoading = null;
 function ensureQr() {
@@ -779,7 +779,9 @@ function qrURL(text) {
   catch (e) { return ''; }
 }
 // where：'foot' 頁尾裡的位置（左／中／右）、'corner' 頁面角落（右上／左上）
-const QR_PX = { s: 50, m: 64, l: 84 };
+const QR_PX = { s: 50, m: 64, l: 84 }, QR_TX = { s: 9, m: 10.5, l: 13 };
+const qrPxOf = F => F.qrSize === 'c' ? Math.max(30, Math.min(220, +F.qrPx || 64)) : (QR_PX[F.qrSize] || 64);
+const qrTxOf = F => F.qrTextSize === 'c' ? Math.max(7, Math.min(28, +F.qrTextPx || 10.5)) : (QR_TX[F.qrTextSize] || 10.5);
 function qrBlock(F, where) {
   const t = (F.qr || '').trim(); if (!t) return '';
   const pos = F.qrPos || 'right', corner = pos === 'tr' || pos === 'tl';
@@ -788,7 +790,7 @@ function qrBlock(F, where) {
   if (F.qrPages === 'first' && SHEET_NO !== 1) return '';
   if (F.qrPages === 'last' && SHEET_NO !== PAGE_TOTAL) return '';
   const u = qrURL(t), txt = (F.qrText !== undefined ? F.qrText : F.qrLabel) || '';   // 舊版的「下方小字」當說明文字用
-  return `<div class="fqr q-${pos}" style="--qs:${QR_PX[F.qrSize] || 64}px"><div class="qr${u ? '' : ' wait'}" style='${u ? css(u) : ''}'></div>${txt.trim() ? `<div class="qtx">${esc(txt.replace(/\s+$/, ''))}</div>` : ''}</div>`;
+  return `<div class="fqr q-${pos}" style="--qs:${qrPxOf(F)}px;--qt:${qrTxOf(F)}px"><div class="qr${u ? '' : ' wait'}" style='${u ? css(u) : ''}'></div>${txt.trim() ? `<div class="qtx">${esc(txt.replace(/\s+$/, ''))}</div>` : ''}</div>`;
 }
 const qrCorner = () => qrBlock(Object.assign(defaultFooter(), doc.footer || {}), 'corner');
 function footHTML(items) {
@@ -2575,8 +2577,11 @@ function renderEditor() {
     ${field('QR Code 內容（網址、LINE 加好友連結）', 'footer.qr', F.qr || '', { ph: '例：https://lin.ee/xxxx' })}
     ${(F.qr || '').trim() ? `${field('QR Code 旁邊的說明文字（讓客人知道掃了會看到什麼，可多行）', 'footer.qrText', F.qrText !== undefined ? F.qrText : (F.qrLabel || ''), { area: true, ph: '例：掃描加入 LINE 官方帳號\n查詢即時庫存、直接下單' })}
     <label class="f">QR Code 位置</label>${fseg('qrPos', [['left', '頁尾左邊'], ['center', '頁尾中間'], ['right', '頁尾右邊'], ['tl', '頁面左上角'], ['tr', '頁面右上角']])}
-    <div class="two"><div><label class="f">大小</label>${fseg('qrSize', [['s', '小'], ['m', '中'], ['l', '大']])}</div>
-    <div><label class="f">放在哪幾頁</label>${fseg('qrPages', [['all', '每一頁'], ['first', '只有第一頁'], ['last', '只有最後一頁']])}</div></div>
+    <label class="f">QR Code 大小</label>${fseg('qrSize', [['s', '小'], ['m', '中'], ['l', '大'], ['c', '自訂']])}
+    ${F.qrSize === 'c' ? `<div class="rng"><input type="range" min="30" max="220" step="1" data-path="footer.qrPx" data-rvk="qrPx" value="${esc(F.qrPx || 64)}" aria-label="QR Code 大小"><span data-rv="qrPx" data-unit="px" style="width:56px">${esc(F.qrPx || 64)}px</span></div>` : ''}
+    <label class="f">說明文字大小</label>${fseg('qrTextSize', [['s', '小'], ['m', '中'], ['l', '大'], ['c', '自訂']])}
+    ${F.qrTextSize === 'c' ? `<div class="rng"><input type="range" min="7" max="28" step="0.5" data-path="footer.qrTextPx" data-rvk="qrTextPx" value="${esc(F.qrTextPx || 10.5)}" aria-label="說明文字大小"><span data-rv="qrTextPx" data-unit="px" style="width:56px">${esc(F.qrTextPx || 10.5)}px</span></div>` : ''}
+    <label class="f">放在哪幾頁</label>${fseg('qrPages', [['all', '每一頁'], ['first', '只有第一頁'], ['last', '只有最後一頁']])}
     <p class="hint" style="margin:4px 0 0">放在上方角落時會疊在內容上面；如果蓋到標題或圖片，改放頁尾，或把大小調小。</p>` : '<p class="hint" style="margin:4px 0 0">填了內容就會印出 QR Code，可以選位置、大小，旁邊再加一段說明。</p>'}
     <div class="two"><div><label class="f">頁碼</label>${fseg('pageNo', [['on', '印「第 1 頁／共 3 頁」'], ['off', '不印']])}</div>
     <div><label class="f">標記說明</label>${fseg('legend', [['on', '頁尾列出這頁用到的標記'], ['off', '不列']])}</div></div>
@@ -3420,7 +3425,12 @@ $('#ed').addEventListener('click', e => {
       setTimeout(() => fitAll(false), 0); break;
     }
     case 'specRefSet': if (!filledRows(P[i]).length) { toast('這個產品還沒填規格，不能當參考'); return; } doc.specRef = P[i].id; doc.specRefs = Object.assign({}, doc.specRefs, { [catOf(P[i]) || '_']: P[i].id }); toast('已改用「' + (P[i].model || '這個產品') + '」當' + (catById(catOf(P[i])) ? '「' + catById(catOf(P[i])).name + '」的' : '') + '參考順序'); setTimeout(() => fitAll(false), 0); break;
-    case 'fset': doc.footer = Object.assign(defaultFooter(), doc.footer || {}); doc.footer[b.dataset.k] = b.dataset.v; break;
+    case 'fset': {
+      const F0 = doc.footer = Object.assign(defaultFooter(), doc.footer || {}), k = b.dataset.k, v = b.dataset.v;
+      if (k === 'qrSize' && v === 'c' && F0.qrSize !== 'c') F0.qrPx = String(qrPxOf(F0));   // 從目前的大小開始調
+      if (k === 'qrTextSize' && v === 'c' && F0.qrTextSize !== 'c') F0.qrTextPx = String(qrTxOf(F0));
+      F0[k] = v; break;
+    }
     case 'fdis': doc.footer = Object.assign(defaultFooter(), doc.footer || {}); doc.footer.disclaimer = b.dataset.v; break;
     case 'tpl': applyTemplate(b.dataset.v); return;
     case 'tplKeep': tplDone(true); return;
