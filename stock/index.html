@@ -754,7 +754,7 @@ body.fabhide #toTop,body.fabhide #navFab{transform:translateY(calc(100% + 40px))
 <div class="wrap">
   <div class="top"><h1><img class="mklogo" src="mk-logo.png" alt="MonKustom Enterprise Co." width="1000" height="299"><span class="mkt">庫存查詢</span></h1><span class="status" id="status">讀取中…</span></div>
   <div class="dock">
-    <div class="sbrow"><button type="button" id="navBack" hidden aria-label="返回剛剛看的畫面"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>返回</span><small id="navBackT"></small></button>
+    <div class="sbrow"><button type="button" id="navBack" hidden aria-label="回首頁" title="回首頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>首頁</span></button>
     <div class="sbox">
       <input id="q" type="search" placeholder="輸入型號、品牌、類別或客戶" autocomplete="off" enterkeyhint="search" aria-label="搜尋">
       <button type="button" id="qClear" aria-label="清除搜尋" hidden>×</button>
@@ -821,7 +821,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-11-30.3';
+const PAGE_VER='2026-11-30.4';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
@@ -1052,7 +1052,7 @@ function crossHtml(T){
       (hits.length>4?`<button type="button" class="xall" data-xk="xs:${v}">${OPEN['xs:'+v]?'收起 ▴':`展開全部 ${fmt(hits.length)} 位${title} ▾`}</button>`:'')+'</div>'}
   return h?`<div class="xres"><div class="xt">其他分頁也找到「${esc($('q').value.trim())}」</div>${h}</div>`:'';
 }
-function backHtml(){return `<button type="button" class="backbtn" data-home>‹ 回品牌首頁</button>`}
+function backHtml(){return ''}
 // 找不到時，告訴使用者下一步怎麼做
 function emptyHtml(T,textN){
   const q=esc($('q').value.trim());
@@ -1261,7 +1261,7 @@ function setView(v){
   $('consCtl').hidden=$('consList').hidden=v==='stock'||v==='tr';
   $('trCtl').hidden=$('trList').hidden=v!=='tr';
 }
-function goView(v){fItemK=-1;setView(v);renderCons();window.scrollTo(0,0)}
+function goView(v){fItemK=-1;setView(v);renderCons();window.scrollTo(0,0);paintHome()}
 
 /* ---------- 返回上一頁：記住每次切換前看的畫面（分頁、品牌、類別、搜尋、客戶、捲到哪裡），
    按左下角「‹ 返回」或手機的返回手勢，就回到剛剛看的地方 ---------- */
@@ -1287,12 +1287,16 @@ function navRestore(){
   render();renderCons();navBusy=false;paintBack();
   requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,s.y)));
 }
-function paintBack(){const b=$('navBack');if(!b)return;const s=NAV[NAV.length-1];b.hidden=!s;const f=$('navFab');if(f){f.hidden=!s;f.setAttribute('aria-label',s?'返回 '+navLabel(s):'返回上一頁')}document.body.classList.toggle('hasback',!!s);if(s)$('navBackT').textContent=navLabel(s)}
+// 畫面每次重畫（搜尋、點品牌、篩選…）後都更新「首頁」鍵要不要出現
+{const r0=render;render=function(){const x=r0.apply(this,arguments);paintHome();return x}}
+function isHomeNow(){return view==='stock'&&!fBrand&&!fType&&!statusF&&!showAll&&!$('q').value.trim()}
+function paintHome(){const b=$('navBack');if(b)b.hidden=isHomeNow()}
+function paintBack(){const s=NAV[NAV.length-1];paintHome();const f=$('navFab');if(f){f.hidden=!s;f.setAttribute('aria-label',s?'返回 '+navLabel(s):'返回上一頁')}document.body.classList.toggle('hasback',!!s);}
 // 返回鍵：有寫進瀏覽器紀錄就走瀏覽器的上一頁（手機返回手勢也一樣），沒有就直接還原
 function navGoBack(){if(!NAV.length)return;if(navHist){try{history.back();return}catch(e){}}navRestore()}
 window.addEventListener('popstate',()=>{if(NAV.length)navRestore()});
 // 標題列的公司 Logo：按下去回首頁
-$('navBack').onclick=navGoBack;
+$('navBack').onclick=()=>goHome();
 // 左下角「上一頁」在頁面最後面才出現，用整頁的點擊來接（它本身是真的按鈕，手機點得到）
 document.addEventListener('click',e=>{if(e.target.closest('#navFab'))navGoBack()});
 function goHome(){navPush();fBrand='';fType='';statusF='';$('q').value='';showAll=false;fItemK=-1;setView('stock');render();renderCons();window.scrollTo(0,0)}
