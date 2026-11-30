@@ -706,6 +706,12 @@ html.mk-4 .wrap{position:relative;z-index:1}
 html.ds-wood #navBack{background:rgba(255,255,255,.14);border-color:rgba(255,240,220,.55);color:#fff}
 @media (max-width:360px){#navBack small{display:none}}
 @media (min-width:1100px){#navBack{max-width:220px}}
+
+/* Logo 回首頁按鈕：外觀跟原本標題一樣，只是變成真的按鈕（手機點了一定有反應） */
+.homebtn{all:unset;display:inline-flex;align-items:center;gap:inherit;cursor:pointer;-webkit-tap-highlight-color:rgba(255,255,255,.15);border-radius:10px;font:inherit;color:inherit;max-width:100%;min-width:0}
+html.mk-1 .top h1 .homebtn,html.mk-4 .top h1 .homebtn{gap:12px}
+.homebtn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.homebtn:active{opacity:.7}
 </style>
 </head>
 <body>
@@ -721,7 +727,7 @@ html.ds-wood #navBack{background:rgba(255,255,255,.14);border-color:rgba(255,240
 })();
 </script>
 <div class="wrap">
-  <div class="top"><h1 id="homeLink" role="link" tabindex="0" title="回首頁" aria-label="回首頁"><img class="mklogo" src="mk-logo.png" alt="MonKustom Enterprise Co." width="1000" height="299"><span class="mkt">庫存查詢</span></h1><span class="status" id="status">讀取中…</span></div>
+  <div class="top"><h1><button type="button" id="homeLink" class="homebtn" title="回首頁" aria-label="回首頁"><img class="mklogo" src="mk-logo.png" alt="MonKustom Enterprise Co." width="1000" height="299"><span class="mkt">庫存查詢</span></button></h1><span class="status" id="status">讀取中…</span></div>
   <div class="dock">
     <div class="sbrow"><button type="button" id="navBack" hidden aria-label="返回剛剛看的畫面"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>返回</span><small id="navBackT"></small></button>
     <div class="sbox">
@@ -790,7 +796,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-11-29.2';
+const PAGE_VER='2026-11-30.1';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
@@ -1261,8 +1267,7 @@ function paintBack(){const b=$('navBack');if(!b)return;const s=NAV[NAV.length-1]
 function navGoBack(){if(!NAV.length)return;if(navHist){try{history.back();return}catch(e){}}navRestore()}
 window.addEventListener('popstate',()=>{if(NAV.length)navRestore()});
 // 標題列的公司 Logo：按下去回首頁
-document.addEventListener('click',e=>{if(e.target.closest('#navBack')){navGoBack();return}if(e.target.closest('#homeLink'))goHome()});
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.id==='homeLink'){e.preventDefault();goHome()}});
+$('navBack').onclick=navGoBack;$('homeLink').onclick=e=>{e.preventDefault();goHome()};
 function goHome(){navPush();fBrand='';fType='';statusF='';$('q').value='';showAll=false;fItemK=-1;setView('stock');render();renderCons();window.scrollTo(0,0)}
 
 /* ---------- 事件 ---------- */
