@@ -138,6 +138,18 @@ textarea.t{min-height:70px;resize:vertical}
 .dlg .hd h3{margin:0;font-size:16px}.dlg .hd .x{margin-left:auto}
 .dlg .bd{padding:12px 16px;overflow:auto;flex:1}
 .dlg .ft{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* 價格總覽 */
+.ptab{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.ptab th{font-size:12px;color:var(--sub);font-weight:600;text-align:left;padding:4px}
+.ptab td{padding:3px 4px;border-top:1px solid var(--line);vertical-align:middle}
+.ptab{table-layout:fixed}.ptab th:nth-child(1),.ptab td:nth-child(1){width:24px}.ptab th:nth-child(2),.ptab td:nth-child(2){width:38px}.ptab th:nth-child(4),.ptab th:nth-child(5){width:21%}.ptab th:nth-child(6){width:28px}
+.ptab input.t{height:34px;padding:4px 6px;font-size:13px;width:100%;min-width:0}
+.ptab td.pn{color:var(--sub);font-size:12px;white-space:nowrap;text-align:center}
+.ptab .cth{width:34px;height:26px;display:block;border-radius:4px;background:#fff center/contain no-repeat;border:1px solid var(--line)}
+.ptab input[type=checkbox]{width:18px;height:18px;accent-color:var(--red)}
+.ptab tr.lrowp td{background:rgba(0,0,0,.025)}
+.pbatch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.pbatch .wide{grid-column:1/-1}
 .ilist{list-style:none;margin:8px 0 0;padding:0;border:1px solid var(--line);border-radius:8px}
 .ilist li{border-top:1px solid var(--line)}.ilist li:first-child{border-top:0}
 .ilist label{display:flex;gap:10px;align-items:center;padding:9px 10px;cursor:pointer;min-height:44px}
@@ -547,6 +559,7 @@ body.navdragging,body.navdragging *{cursor:grabbing !important;user-select:none 
   <button class="btn save" id="bSave" disabled title="儲存（Ctrl＋S／⌘＋S）">已儲存</button>
   <div class="seg" role="tablist"><button id="vEdit" class="on">編輯</button><button id="vPrev">預覽</button></div>
   <button class="btn" id="bDock">即時小預覽</button>
+  <button class="btn" id="bImg" title="每一頁存成 JPG 圖片，方便傳 LINE、貼社群">🖼 匯出圖片</button>
   <button class="btn main" id="bPdf">導出 PDF</button>
   <button class="btn" id="bInstall" hidden title="在 Mac 上安裝成獨立的 App，從 Dock 或啟動台直接打開">⬇ 安裝成 App</button>
 </div>
@@ -1065,18 +1078,21 @@ CATS.forEach(c => { c.words = c.secs.map(([, w]) => w.split('|').map(x => new Re
 const catById = id => CATS.find(c => c.id === id) || null;
 // 從型號、網址、「類型」那一列判斷分類；判斷不出來再看全部規格
 const CAT_DETECT = [['power', /電源供應|power ?supply|供電器|isolated power/i], ['wireless', /無線導線|無線系統|無線發射|發射器|接收器|wireless (system|guitar|bass)|transmitter|receiver/i],
-  ['cable', /導線|線材|cable|patch|跳線/i], ['multi', /綜合效果|多重效果|音箱模擬|模擬器|取樣處理器|multi|modeler|modeling|amp sim|前級|preamp|處理器/i],
+  ['cable', /導線|線材|cable|patch|跳線/i], ['multi', /綜合效果|多重效果|音箱模擬|模擬器|取樣處理器|multi|modeler|modeling|amp sim|前級(?!管)|preamp|處理器/i],
   ['cab', /音箱箱體|喇叭箱|箱體|cabinet|\bcab\b/i], ['amp', /音箱(?!模擬)|擴大機|combo|amp head|amplifier|\bamp\b|\bhead\b/i],
   ['pedal', /效果器|單顆|pedal|stomp|overdrive|distortion|fuzz|delay|reverb|chorus|compressor|破音|延遲|殘響|壓縮/i],
   ['ag', /民謠|古典|木吉他|acoustic|classical|dreadnought/i],
   ['eg', /電吉他|電貝斯|吉他|貝斯|guitar|bass|stratocaster|telecaster|les ?paul|jazzmaster|jaguar|mustang|precision|jazz ?bass|\bsg\b|explorer|flying ?v|superstrat/i]];
 // 規格項目像吉他：有拾音器／琴頸／指板 → 有桶身、面板、單板就是木吉他，否則是電吉他
+const AMP_KEYS = /前級管|後級管|功率管|真空管|喇叭單體|喇叭尺寸/;
 const GUITAR_KEYS = /拾音器|琴頸|指板|琴格|弦長|琴橋/, ACOUSTIC_KEYS = /桶身|桶型|面板|背側板|單板|音孔/;
 function detectCat(p) {
   const typeRow = (p.specs || []).find(r => /類型|種類|型式/.test(r[0] || ''));
   const strong = [p.model, p.url, typeRow && typeRow[1]].filter(Boolean).join(' ');
   for (const [id, re] of CAT_DETECT) if (re.test(strong)) return id;
   const keys = (p.specs || []).map(r => r[0]).join(' ');
+  // 有前級管、後級管、真空管、喇叭尺寸這類項目 → 是音箱（不是效果器）
+  if (AMP_KEYS.test(keys)) return 'amp';
   if (GUITAR_KEYS.test(keys)) return ACOUSTIC_KEYS.test(keys) ? 'ag' : 'eg';
   const all = (p.specs || []).map(r => r[0] + ' ' + r[1]).join(' ');
   for (const [id, re] of CAT_DETECT) if (re.test(all)) return id;
@@ -2630,7 +2646,34 @@ function renderEditor() {
   }).join('');
   const org = `<div class="sec" data-sk="s:org"><h2>頁面排列<span class="tag">共 ${sheets.length} 頁</span></h2><div id="orgBody">${orgHTML()}</div></div>`;
   const bar = `<div class="secbar"><button class="btn sm" data-act="secAll" data-v="1">全部展開</button><button class="btn sm" data-act="secAll" data-v="0">全部收合</button><span class="hint" style="margin:0">點標題列可以展開／收合</span></div>`;
-  ed.innerHTML = bar + g + org + pages + `<div class="addpage"><button class="btn" data-act="addSingle">＋ 新增產品</button><button class="btn" data-act="addList">＋ 新增多品項清單頁</button>
+  // 價格總覽：所有產品的價格集中改；批次調價
+  const L = priceLabels();
+  const prow = (p, i) => `<tr><td><input type="checkbox" data-pbsel="${esc(p.id)}" ${pbSel.has(p.id) ? 'checked' : ''} aria-label="勾選"></td>
+    <td><span class="cth" style='${p.imgs[0] ? css(shown(p.imgs[0])) : ''}'></span></td>
+    <td><input class="t" data-path="pages.${i}.model" value="${esc(p.model)}" placeholder="型號"></td>
+    <td><input class="t" data-path="pages.${i}.p1" value="${esc(p.p1)}" placeholder="未定" inputmode="decimal"></td>
+    <td><input class="t" data-path="pages.${i}.p2" value="${esc(p.p2)}" placeholder="未定" inputmode="decimal"></td>
+    <td class="pn">${pageOf(i) ? 'P' + pageOf(i) : ''}</td></tr>`;
+  const lrows = (p, i) => p.rows.map((r, j) => (r.name || r.p1 || r.p2) ? `<tr class="lrowp"><td></td><td><span class="cth" style='${r.img ? css(src(r.img)) : ''}'></span></td>
+    <td><input class="t" data-path="pages.${i}.rows.${j}.name" value="${esc(r.name)}" placeholder="品名"></td>
+    <td><input class="t" data-path="pages.${i}.rows.${j}.p1" value="${esc(r.p1)}" placeholder="未定"></td>
+    <td><input class="t" data-path="pages.${i}.rows.${j}.p2" value="${esc(r.p2)}" placeholder="未定"></td>
+    <td class="pn">${pageOf(i) ? 'P' + pageOf(i) : ''}</td></tr>` : '').join('');
+  const prodCount = doc.pages.filter(p => !isSolo(p)).length;
+  const priceSec = `<div class="sec" data-sk="s:price"><h2>價格總覽<span class="tag">${prodCount} 個產品</span></h2>
+    <p class="hint" style="margin:0 0 4px">所有產品的型號、價格集中在這裡改，不用一個個打開。灰底是清單頁的品項。</p>
+    <table class="ptab"><tr><th></th><th></th><th>型號</th><th>${esc(L[0])}</th><th>${esc(L[1])}</th><th>頁</th></tr>
+    ${doc.pages.map((p, i) => p.type === 'free' ? '' : p.type === 'list' ? lrows(p, i) : prow(p, i)).join('')}</table>
+    <div class="tsg" style="margin-top:12px">批次調價</div>
+    <p class="hint" style="margin:2px 0 4px">${pbSel.size ? `只調整勾選的 <b>${pbSel.size}</b> 個產品。<button class="btn sm" data-act="pbClear">取消勾選</button>` : '沒有勾選＝調整全部產品（含清單頁品項）。要只調幾個，先在上表左邊打勾。'}</p>
+    <div class="pbatch">
+      <div><label class="f">要調哪個價格</label><select class="t" data-pb="f">${[['p1', L[0]], ['p2', L[1]], ['both', '兩個都調'], ['p2from', `${L[1]}＝${L[0]} × 百分比`]].map(([v, t]) => `<option value="${v}" ${pbState.f === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+      <div><label class="f">怎麼調</label><select class="t" data-pb="m" ${pbState.f === 'p2from' ? 'disabled' : ''}>${[['pct', '漲／降 百分比（%）'], ['add', '加／減 金額']].map(([v, t]) => `<option value="${v}" ${pbState.m === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div><label class="f">${pbState.f === 'p2from' ? '百分比（例：90＝打九折）' : pbState.m === 'add' ? '金額（負數＝降價）' : '百分比（例：5＝漲 5%，-10＝降 10%）'}</label><input class="t" data-pb="v" value="${esc(pbState.v)}" inputmode="decimal" placeholder="${pbState.f === 'p2from' ? '90' : pbState.m === 'add' ? '500' : '5'}"></div>
+      <div><label class="f">尾數</label><select class="t" data-pb="r">${[['1', '不處理'], ['10', '四捨五入到十位'], ['100', '四捨五入到百位'], ['1000', '四捨五入到千位']].map(([v, t]) => `<option value="${v}" ${pbState.r === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <button class="btn main wide" data-act="priceBatch">套用批次調價</button></div>
+    <p class="hint" style="margin:6px 0 0">價格寫「未定」或空白的會跳過。調錯了可以按上方的 ↶ 復原。</p></div>`;
+  ed.innerHTML = bar + g + org + priceSec + pages + `<div class="addpage"><button class="btn" data-act="addSingle">＋ 新增產品</button><button class="btn" data-act="addList">＋ 新增多品項清單頁</button>
     <button class="btn wide" data-act="addFree">＋ 新增空白頁（自由貼圖片、打字）</button>
     <button class="btn wide" data-act="importOpen">⇩ 從其他價格表匯入產品</button></div>`;
   decorateSecs();
@@ -2674,6 +2717,10 @@ function orgHTML() {
 }
 // 指定頁面的標題設定面板
 let povPanel = 0;
+// 價格總覽：勾選的產品、批次調價的設定（只在畫面上，不存進價格表）
+const pbSel = new Set(), pbState = { f: 'p1', m: 'pct', v: '', r: '1' };
+const priceNum = v => { const t = String(v || '').replace(/[,，\s元$NT]/gi, ''); return /^-?\d+(\.\d+)?$/.test(t) ? +t : null; };
+const priceFmt = n => Math.round(n).toLocaleString('en-US');
 function povHTML(no) {
   const T = doc.titleStyle, ov = pageOvOf(no), imgs = (T.imgs || []).filter(im => src(im));
   const seg = (k, opts) => `<div class="segs segw">${opts.map(([v, l]) => `<button class="${(ov[k] || '') === v ? 'on' : ''}" data-act="pov" data-no="${no}" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -3035,6 +3082,13 @@ document.addEventListener('input', e => {
   const c = document.querySelector(`[data-bulkcount="${ta.dataset.bulk}"]`); if (c) c.innerHTML = bulkCountText(ta.value);
 }, true);
 
+// 價格總覽：勾選產品、批次調價設定
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.pbsel) { t.checked ? pbSel.add(t.dataset.pbsel) : pbSel.delete(t.dataset.pbsel); renderEditor(); return; }
+  if (t.dataset && t.dataset.pb) { pbState[t.dataset.pb] = t.value; if (t.tagName === 'SELECT') renderEditor(); }
+}, true);
+document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.pb === 'v') pbState.v = t.value; }, true);
 // ===== 事件 =====
 $('#ed').addEventListener('input', e => {
   const t = e.target; if (!t.dataset.path) return;
@@ -3216,6 +3270,26 @@ $('#ed').addEventListener('click', e => {
       q.specFreeOn = false; q.specRaw = b.dataset.v === '1';
       if (!q.specRaw) { const C = catById(catOf(q)); if (C && doc.specAutoOrder !== 'off') { q.specs = orderByCat(q.specs, C.id); delete q.moved; } }
       toast(q.specRaw ? '這個產品改成照原樣全部印' : '這個產品改回照模板整理'); break;
+    }
+    case 'pbClear': pbSel.clear(); break;
+    case 'priceBatch': {
+      const v = parseFloat(String(pbState.v).replace(/[,，%\s]/g, ''));
+      if (isNaN(v)) { toast('請先輸入要調整的數字'); return; }
+      const unit = +pbState.r || 1, rnd = n => Math.max(0, Math.round(n / unit) * unit);
+      const adj = x => { const n = priceNum(x); if (n === null) return null; return priceFmt(rnd(pbState.m === 'add' ? n + v : n * (1 + v / 100))); };
+      let done = 0, skip = 0;
+      const one = (o) => {
+        if (pbState.f === 'p2from') { const n = priceNum(o.p1); if (n === null) { skip++; return; } o.p2 = priceFmt(rnd(n * v / 100)); done++; return; }
+        for (const k of pbState.f === 'both' ? ['p1', 'p2'] : [pbState.f]) { const r = adj(o[k]); if (r === null) skip++; else { o[k] = r; done++; } }
+      };
+      P.forEach(q => {
+        if (q.type === 'free') return;
+        if (q.type === 'list') { if (!pbSel.size) q.rows.forEach(r => { if (r.name || r.p1 || r.p2) one(r); }); return; }
+        if (!pbSel.size || pbSel.has(q.id)) one(q);
+      });
+      toast(done ? `已調整 ${done} 個價格${skip ? `（${skip} 個沒有數字，跳過）` : ''}。調錯了按 ↶ 復原` : '沒有可以調整的價格（都是未定或空白）');
+      if (!done) return;
+      break;
     }
     case 'bulkAllRows': doc.maxRows = 'all'; toast('已改成「照規格表全部印」：每個產品的規格都會全部印出'); fitAll(false); break;
     case 'bulkApply': {   // 整段貼上 → 規格表
@@ -4269,11 +4343,75 @@ setStatus('連線中…');
     const pick = good.filter(l => ids.includes(l.id));
     data.lists = pick;
     for (const l of pick) await db.doc('lists/' + l.id).set(l.doc);
+    // 目前只有一份、而且是什麼都沒填的空白表（第一次打開自動建立的）→ 還原後拿掉，清單才不會多一份「未命名價格表」
+    const blank = lists.length === 1 && !ids.includes(lists[0].id) && lists[0].id === curId && !dirty && !(doc.title || '').trim()
+      && doc.pages.every(p => !isSolo(p) && !(p.model || '').trim() && !(p.imgs || []).length && !(p.p1 || '').trim() && !(p.p2 || '').trim());
+    if (blank) { await db.doc('lists/' + curId).delete().catch(() => {}); }
     if (data.defaults) await db.doc('settings/defaults').set(data.defaults);
     const snap = await db.collection('lists').orderBy('updated', 'desc').limit(200).get();
     lists = snap.docs.map(d => { const x = d.data(); return { id: d.id, title: x.title || '', date: x.date || '' }; });
     await openList(data.lists[0].id); renderPick();
     toast(`已還原 ${data.lists.length} 份價格表`);
+  };
+})();
+
+// ===== 匯出圖片：選要哪幾頁，一頁就是一張 JPG；多頁打包成 ZIP =====
+(function () {
+  const loadJs = u => new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = u; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
+  function pickPages() {
+    return new Promise(res => {
+      const el = document.createElement('div'); el.className = 'dlg'; el.id = 'imgdlg';
+      const picked = new Set(sheets.map((_, k) => k));
+      const what = sh => sh.kind === 'list' ? (doc.pages[sh.idx].type === 'free' ? soloName(doc.pages[sh.idx]) : '清單頁') : sh.items.map(i => doc.pages[i].model || '產品').join('、');
+      const draw = () => {
+        el.innerHTML = `<div class="box" role="dialog" aria-label="匯出圖片"><div class="hd"><h3>匯出圖片</h3><button class="btn sm x" data-ig="cancel" aria-label="關閉">✕</button></div>
+          <div class="bd"><p class="hint" style="margin:0 0 6px">每一頁存成一張 JPG（約 1600×2260 像素，傳 LINE、貼社群都清楚）。選一頁直接下載圖片，選好幾頁會打包成一個 ZIP。</p>
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="hint" style="margin:0">已選 ${picked.size} / ${sheets.length} 頁</span>
+          <span style="display:flex;gap:6px"><button class="btn sm" data-ig="all">全選</button><button class="btn sm" data-ig="none">全不選</button></span></div>
+          <ul class="ilist">${sheets.map((sh, k) => `<li><label><input type="checkbox" data-ig="pick" data-k="${k}" ${picked.has(k) ? 'checked' : ''}><span><div class="nm">第 ${k + 1} 頁</div><div class="sub">${esc(what(sh))}</div></span></label></li>`).join('')}</ul></div>
+          <div class="ft"><span style="flex:1"></span><button class="btn" data-ig="cancel">取消</button><button class="btn main" data-ig="ok" ${picked.size ? '' : 'disabled'}>匯出${picked.size ? `（${picked.size} 張）` : ''}</button></div></div>`;
+      };
+      const done = v => { el.remove(); res(v); };
+      el.addEventListener('click', e => {
+        if (e.target === el) return done(null);
+        const b = e.target.closest('[data-ig]'); if (!b) return; const k = b.dataset.ig;
+        if (k === 'pick') { b.checked ? picked.add(+b.dataset.k) : picked.delete(+b.dataset.k); draw(); }
+        else if (k === 'all') { sheets.forEach((_, x) => picked.add(x)); draw(); }
+        else if (k === 'none') { picked.clear(); draw(); }
+        else if (k === 'cancel') done(null);
+        else if (k === 'ok' && picked.size) done([...picked].sort((a, b) => a - b));
+      });
+      draw(); document.body.appendChild(el);
+    });
+  }
+  $('#bImg').onclick = async () => {
+    if (!window.html2canvas) { toast('圖片元件載入失敗，請重新整理頁面'); return; }
+    const nos = await pickPages(); if (!nos) return;
+    const btn = $('#bImg'), out = $('#out'); btn.disabled = true;
+    try {
+      btn.textContent = '整理圖片中…';
+      await document.fonts.ready;
+      while (await normalizeAll()) {}
+      out.innerHTML = ''; out.className = 'exporting'; out.style.cssText = 'left:0;top:0;z-index:-5';
+      const all = paginate();
+      const els = nos.map(n => { const h = document.createElement('div'); h.innerHTML = sheetHTML(all[n]); out.appendChild(h.firstElementChild); return out.lastElementChild; });
+      await waitImages(out);
+      const base = fileName().replace(/\.pdf$/, ''), files = [];
+      for (let k = 0; k < els.length; k++) {
+        btn.textContent = `製作中 ${k + 1}/${els.length}`;
+        const c = await html2canvas(els[k], { scale: 2, scrollX: 0, scrollY: 0, x: 0, y: 0, useCORS: true, backgroundColor: '#ffffff', logging: false, width: 794, height: 1123, windowWidth: 794 });
+        files.push({ name: `${base}_第${nos[k] + 1}頁.jpg`, blob: await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)) });
+      }
+      if (files.length === 1) { await saveFile(files[0].name, files[0].blob); toast(`已匯出：${files[0].name}`); }
+      else {
+        btn.textContent = '打包中…';
+        if (!window.JSZip) await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+        const z = new JSZip(); files.forEach(f => z.file(f.name, f.blob));
+        const blob = await z.generateAsync({ type: 'blob' });
+        await saveFile(`${base}_圖片.zip`, blob); toast(`已匯出 ${files.length} 張圖片（ZIP）`);
+      }
+    } catch (e) { toast(e && e.code === 'declined' ? '已取消下載' : '匯出圖片沒有成功，請再試一次'); }
+    out.innerHTML = ''; out.className = ''; out.style.cssText = ''; btn.disabled = false; btn.textContent = '🖼 匯出圖片';
   };
 })();
 }
