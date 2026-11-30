@@ -69,14 +69,14 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
       <div class="box">
         <h2>平日 <small>週一～五</small></h2>
         <label for="wd">天數</label><input id="wd" type="number" min="0" inputmode="numeric" placeholder="0">
-        <div class="b"><label for="wdb">每天幾桶</label><input id="wdb" class="sm" type="number" min="0" inputmode="numeric"></div>
+        <div class="b"><label for="wdb">每天幾桶</label><input id="wdb" class="sm" type="number" min="0" inputmode="numeric" placeholder="0"></div>
         <div class="p"><label for="wdp">每天幾人</label><input id="wdp" class="sm" type="number" min="0" inputmode="numeric" placeholder="0"></div>
         <div class="line" id="wdl"></div>
       </div>
       <div class="box we">
         <h2>假日 <small>週六、日</small></h2>
         <label for="we">天數</label><input id="we" type="number" min="0" inputmode="numeric" placeholder="0">
-        <div class="b"><label for="web">每天幾桶</label><input id="web" class="sm" type="number" min="0" inputmode="numeric"></div>
+        <div class="b"><label for="web">每天幾桶</label><input id="web" class="sm" type="number" min="0" inputmode="numeric" placeholder="0"></div>
         <div class="p"><label for="wep">每天幾人</label><input id="wep" class="sm" type="number" min="0" inputmode="numeric" placeholder="0"></div>
         <div class="line" id="wel"></div>
       </div>
@@ -87,7 +87,7 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
       <div class="n" id="tb">0<small>桶</small></div>
       <div class="u"><span id="tl">0 公升</span><span id="tt">0 噸</span></div>
     </div>
-    <button type="button" class="reset" id="zero">↺ 歸零（清除天數、人數）</button>
+    <button type="button" class="reset" id="zero">↺ 歸零（清除所有輸入）</button>
 
     <div class="set">
       <div class="p full"><label for="pl">每人每天產生廚餘（公升）</label><input id="pl" class="sm" type="number" min="0" step="0.01" inputmode="decimal"></div>
@@ -138,11 +138,11 @@ function calc() {
   try { localStorage.setItem('kw-days', JSON.stringify({ mode, ...Object.fromEntries(FIELDS.map(k => [k, $(k).value])) })); } catch {}
 }
 document.addEventListener('input', calc);
-// 歸零：清掉天數、人數，每天桶數回到預設；公升、公斤、每人公升這些設定保留
+// 歸零：清掉天數、人數、每天桶數；公升、公斤、每人公升這些設定保留
 let tt;
 $('zero').addEventListener('click', () => {
   ['wd', 'we', 'wdp', 'wep'].forEach(k => { $(k).value = ''; });
-  $('wdb').value = DEF.wdb; $('web').value = DEF.web;
+  $('wdb').value = ''; $('web').value = ''; // 每天幾桶也清成 0
   // 歸零後不自動跳到輸入格，手機才不會跳出鍵盤；要輸入時再點格子
   calc(); if (document.activeElement) document.activeElement.blur();
   const t = $('toast'); t.textContent = '已歸零'; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1800);
