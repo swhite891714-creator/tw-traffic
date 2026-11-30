@@ -182,6 +182,7 @@ textarea.t{min-height:70px;resize:vertical}
 .pos9 button{border:1px solid var(--line);background:var(--field);border-radius:5px;padding:0;position:relative}
 .pos9 button::after{content:'';position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--line)}
 .pos9 button.on{background:var(--ink)}.pos9 button.on::after{background:var(--panel)}
+.pos9 button.dim{opacity:.35}.pos9 button.dim.on{opacity:.7}   /* 沒作用的位置變淡 */
 .tsize{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-top:6px;display:grid;gap:2px}
 .tsize .tn{font-size:12.5px;font-weight:700}
 .tsize label{display:grid;grid-template-columns:3em 1fr 6.5em;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
@@ -1514,7 +1515,7 @@ async function normalizeAll() {
 }
 function scheduleNormalize() {
   clearTimeout(normTimer);
-  normTimer = setTimeout(async () => { const a = await normalizeAll(), b = await trimAll(), c = await fxAll(), d = await bgArAll(); if (a || b || c || d) { renderPreview(); renderEditorThumbs(); } }, 50);
+  normTimer = setTimeout(async () => { const a = await normalizeAll(), b = await trimAll(), c = await fxAll(), d = await bgArAll(); if (a || b || c || d) { renderPreview(); renderEditorThumbs(); } if (d && !isTyping()) renderEditor(); }, 50);
 }
 // 只更新編輯區縮圖，不重畫整個編輯區（避免打斷輸入）
 function renderEditorThumbs() {
@@ -2259,9 +2260,19 @@ function renderEditor() {
       ${BS.fx === 'duo' ? `<label class="f">單色調顏色</label>${gsw('fxColor', DECO_SW)}` : ''}
       <label class="f">疊一層顏色（讓圖暗一點或帶品牌色）</label>${gsw('tint', ['#000000', '#FFFFFF', '#D7261E', '#1F4E9C', '#FFAE00', '#2E7D32'])}${grange('tintOp', 0, 80, '%')}
       <label class="f">大小</label>${gseg('imgFit', [['contain', '完整顯示'], ['cover', '填滿（會裁切）'], ['custom', '自訂大小']])}
-      ${BS.imgFit === 'custom' ? `<label class="f">自訂大小（頁面寬度的百分比）</label>${grange('imgScale', 10, 200, '%')}` : ''}
+      ${BS.imgFit === 'custom' ? `<label class="f">自訂大小（${bgPosEffect(BS).box}寬度的百分比）</label>${grange('imgScale', 10, 200, '%')}` : ''}
       <div class="two"><div><label class="f">位置</label><div class="pos9">${['left top', 'center top', 'right top', 'left center', 'center center', 'right center', 'left bottom', 'center bottom', 'right bottom']
-        .map(v => `<button class="${(BS.imgPos || 'center center') === v ? 'on' : ''}" data-act="bgs" data-n="${n}" data-k="imgPos" data-v="${v}" aria-label="位置 ${v}"></button>`).join('')}</div></div>
+        .map(v => { const [hx, vy] = v.split(' '), E = bgPosEffect(BS);
+          // 沒作用的格子變淡：角落模式只有四個角；圖片跟區域一樣寬（或一樣高）時，那個方向移不動
+          const dim = E.corner ? (hx === 'center' || vy === 'center') : ((!E.h && hx !== 'center' && !E.side) || (!E.v && vy !== 'center'));
+          return `<button class="${(BS.imgPos || 'center center') === v ? 'on' : ''}${dim ? ' dim' : ''}" data-act="bgs" data-n="${n}" data-k="imgPos" data-v="${v}" aria-label="位置 ${v}"></button>`; }).join('')}</div>
+        ${(() => { const E = bgPosEffect(BS);
+          if (E.corner) return '<p class="hint">角落點綴：選四個角其中一個。</p>';
+          if (E.side) return `<p class="hint">直條模式：點右邊一排會改成「右側直條」，點左邊一排會改成「左側直條」。${!E.v ? '圖片已經跟直條一樣高，上下位置看不出差別。' : ''}</p>`;
+          if (!E.h && !E.v) return `<p class="hint">圖片剛好填滿${E.box}，位置看不出差別。把「大小」改成「自訂大小」並調小，就能移動。</p>`;
+          if (!E.h) return `<p class="hint">圖片已經跟${E.box}一樣寬，只能上下移動；要放左邊或右邊，把「大小」改成「自訂大小」並調小。</p>`;
+          if (!E.v) return `<p class="hint">圖片已經跟${E.box}一樣高，只能左右移動。</p>`;
+          return ''; })()}</div>
       <div>${BS.imgFit !== 'cover' ? `<label class="f">重複</label>${gseg('imgRepeat', [['no', '不重複'], ['yes', '平鋪']])}` : ''}
 </div></div>
       ${BS.imgFit === 'cover' ? '<p class="hint">「填滿」會把圖放大到蓋滿，比例不同時邊緣會被裁掉；圖上有文字時建議用「完整顯示」或「自訂大小」。</p>' : ''}` : ''}
@@ -2770,6 +2781,28 @@ function growAllSpecs() { document.querySelectorAll('.specs .row textarea.t').fo
 document.addEventListener('input', e => { if (e.target.matches && e.target.matches('.specs .row textarea.t')) growSpecTA(e.target); }, true);
 window.addEventListener('resize', () => { clearTimeout(window.__growT); window.__growT = setTimeout(growAllSpecs, 150); });
 
+
+// ===== 背景圖位置：算出九宮格哪個方向真的有作用 =====
+// 背景圖畫在一個「區域」裡（滿版＝整頁；左右直條＝側邊那一條；上方橫幅＝上面那一條…），
+// 圖片比區域窄才左右移得動，比區域矮才上下移得動。回傳 { h: 左右有沒有用, v: 上下有沒有用, box: 區域名稱 }
+function bgPosEffect(B) {
+  const M = B.imageMode || 'full';
+  const PW = 794, PH = 1123;
+  const sh = Math.max(60, Math.min(560, +B.stripH || 160)), sw = Math.max(10, Math.min(60, +B.sideW || 32)), cw = Math.max(15, Math.min(90, +B.cornerW || 45));
+  const box = { full: [PW, PH, '整頁'], card: [PW, PH, '整頁'], banner: [PW, sh, '上方橫幅'], footer: [PW, sh, '下方橫幅'], topbottom: [PW, sh, '上下橫幅'],
+    half: [PW, PH / 2, '上半頁'], left: [PW * sw / 100, PH, '左側直條'], right: [PW * sw / 100, PH, '右側直條'], corner: [PW * cw / 100, PH * cw / 100, '角落'] }[M] || [PW, PH, '整頁'];
+  const [W, H, name] = box;
+  if (M === 'corner') return { h: true, v: true, corner: true, box: name };
+  if (B.imgFit !== 'cover' && B.imgRepeat === 'yes') return { h: true, v: true, box: name };   // 平鋪：位置決定花紋從哪裡開始
+  const ar = B.image ? bgArCache.get(src(B.image)) : 0;
+  if (!ar) return { h: true, v: true, box: name };   // 還不知道圖片比例：先當作都有用
+  let dw, dh;
+  if (B.imgFit === 'cover') { dw = Math.max(W, H * ar); dh = dw / ar; }
+  else if (B.imgFit === 'custom') { dw = W * Math.max(10, Math.min(200, +B.imgScale || 100)) / 100; dh = dw / ar; }
+  else { dw = Math.min(W, H * ar); dh = dw / ar; }
+  return { h: Math.abs(dw - W) > 6, v: Math.abs(dh - H) > 6, box: name, side: M === 'left' || M === 'right' };
+}
+
 // ===== 事件 =====
 $('#ed').addEventListener('input', e => {
   const t = e.target; if (!t.dataset.path) return;
@@ -2990,6 +3023,15 @@ $('#ed').addEventListener('click', e => {
     case 'bgs': {
       const S = (doc.bg.sets || [])[+b.dataset.n]; if (!S) return;
       const k = b.dataset.k, v = b.dataset.v, was = S[k]; S[k] = v;
+      if (k === 'imgPos') {
+        const [hx, vy] = v.split(' '), E = bgPosEffect(S);
+        // 直條模式：點右邊一排＝改放右側直條，點左邊一排＝改放左側直條（直條裡左右移動幾乎看不出來）
+        if (S.imageMode === 'left' && hx === 'right') { S.imageMode = 'right'; toast('已改成「右側直條」，背景圖放到頁面右邊'); }
+        else if (S.imageMode === 'right' && hx === 'left') { S.imageMode = 'left'; toast('已改成「左側直條」，背景圖放到頁面左邊'); }
+        else if (E.corner && (hx === 'center' || vy === 'center')) { S[k] = was; toast('角落點綴只能選四個角'); return; }
+        else if (!E.h && hx !== 'center' && !E.side) toast(`圖片已經跟${E.box}一樣寬，左右看不出差別；把「大小」改成「自訂大小」並調小就能移動`);
+        else if (!E.v && vy !== 'center') toast(`圖片已經跟${E.box}一樣高，上下看不出差別`);
+      }
       if (k === 'imageMode' && was !== v) S.imageOpacity = v === 'full' ? '12' : v === 'card' ? '100' : '60';
       if (k === 'imageMode' && v === 'corner' && !/^(left|right) (top|bottom)$/.test(S.imgPos)) S.imgPos = 'right top';
       break;
