@@ -141,7 +141,8 @@ let tt;
 $('zero').addEventListener('click', () => {
   ['wd', 'we', 'wdp', 'wep'].forEach(k => { $(k).value = ''; });
   $('wdb').value = DEF.wdb; $('web').value = DEF.web;
-  calc(); $('wd').focus();
+  // 歸零後不自動跳到輸入格，手機才不會跳出鍵盤；要輸入時再點格子
+  calc(); if (document.activeElement) document.activeElement.blur();
   const t = $('toast'); t.textContent = '已歸零'; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1800);
 });
 document.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mode = b.dataset.mode; calc(); } });
