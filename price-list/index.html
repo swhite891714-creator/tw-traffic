@@ -99,6 +99,11 @@ input.t,textarea.t,select.t{width:100%;min-height:42px;border:1px solid var(--li
 textarea.t{min-height:70px;resize:vertical}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 /* 規格每一列分兩行：第一行＝第幾列、項目、移動按鈕；第二行＝內容（幾乎整個寬度，打多少字就長多高） */
+.specmode{margin:4px 0 8px}
+.bulkbox{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fafbfc;margin-bottom:8px}
+.bulkbox .bulkta{width:100%;min-height:260px;font-size:15px;line-height:1.7;resize:vertical}
+.bulkbox .bulkcount{margin:6px 0}.bulkbox .bulkcount .bad{color:#b3261e}
+.bulkbox .frow{display:flex;gap:6px}
 .specs .row{display:grid;grid-template-columns:46px minmax(0,1fr) auto;grid-template-areas:"pos key btn" "val val val";gap:6px 8px;margin-bottom:10px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fafbfc;align-items:center}
 .specs .row:focus-within{border-color:#9db4dc;background:#f5f8fd}
 .specs .row select.pos{grid-area:pos;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:14px;font-weight:700;text-align:center;padding:0 2px;color:var(--ink)}
@@ -2421,10 +2426,7 @@ function renderEditor() {
     const st = fetchState[p.id] || {};
     return `<div class="sec"><h2>${selBox}產品 ${prodNo(i)}<span class="sum">${esc(p.model || '')}</span>${pageTag}${tools}</h2>
       <div class="fetch"><label class="f">規格（手動填寫）</label>
-        <p class="hint">在下方規格表逐列填寫；或按「一次貼上整份規格」，把型錄、網頁或試算表上的規格整段貼進來，每行一項，項目和內容用 Tab、冒號或「｜」隔開。</p>
-        <button class="btn sm" data-act="pasteOpen" data-i="${i}">📋 一次貼上整份規格</button>
-        ${pasteOpen[p.id] ? `<textarea class="t pastebox" data-paste="${i}" rows="8" placeholder="類型：綜合效果器&#10;效果數量：170 種效果&#10;輸入：AUX IN&#10;重量：1.2 kg"></textarea>
-        <div class="frow"><button class="btn main sm" data-act="pasteApply" data-i="${i}">套用到規格表（會取代下方規格）</button><button class="btn sm" data-act="pasteOpen" data-i="${i}">取消</button></div>` : ''}
+        <p class="hint">在下方規格表逐列填寫；或切到「整段貼上」，把型錄、網頁或 Excel 上的規格整段貼進來。</p>
         ${p._undo ? `<button class="btn sm" data-act="undo" data-i="${i}">↶ 復原成上一次的規格</button>` : ''}</div>
       ${field('產品型號', `pages.${i}.model`, p.model, { ph: '例：MOOER SD-10i' })}
       <div class="two"><div>${field('料號／條碼（選填）', `pages.${i}.sku`, p.sku || '', { ph: '例：MO-GE100PL' })}</div>
@@ -2460,8 +2462,14 @@ function renderEditor() {
            <button class="btn sm" data-act="specRefSet" data-i="${i}">★ 改用這個當參考</button>
            ${ref ? `<span class="hint" style="margin:0">目前參考：${esc(ref.model || '產品 ' + prodNo(doc.pages.indexOf(ref)))}</span>` : ''}`}</div>
       ${fitBoxHTML(p, i)}
-      <div class="specs">${specs}</div>
-      <button class="btn sm" data-act="specAdd" data-i="${i}">＋ 新增一列</button>
+      <div class="segs specmode"><button class="${specBulk[p.id] ? '' : 'on'}" data-act="specMode" data-i="${i}" data-v="rows">逐列輸入</button><button class="${specBulk[p.id] ? 'on' : ''}" data-act="specMode" data-i="${i}" data-v="bulk">整段貼上</button></div>
+      ${specBulk[p.id] ? `<div class="bulkbox">
+        <p class="hint">每行一項，項目和內容中間用「：」、Tab 或「｜」隔開。可以直接從官網、型錄、Excel 複製整段貼上，表格的標題列會自動略過；也可以在這裡直接修改現有的規格。</p>
+        <textarea class="t bulkta" data-bulk="${i}" rows="12" spellcheck="false" placeholder="類型：綜合效果器&#10;效果數量：170 種效果&#10;輸入：AUX IN&#10;重量：1.2 kg&#10;顏色：黑色">${esc(specBulk[p.id].text)}</textarea>
+        <p class="hint bulkcount" data-bulkcount="${i}">${bulkCountText(specBulk[p.id].text)}</p>
+        <div class="frow"><button class="btn main sm" data-act="bulkApply" data-i="${i}">套用到規格表</button><button class="btn sm" data-act="specMode" data-i="${i}" data-v="rows">取消</button></div>
+      </div>` : `<div class="specs">${specs}</div>
+      <button class="btn sm" data-act="specAdd" data-i="${i}">＋ 新增一列</button>`}
       <p class="warn" data-warn="${i}"></p></div>`;
   }).join('');
   const org = `<div class="sec" data-sk="s:org"><h2>頁面排列<span class="tag">共 ${sheets.length} 頁</span></h2><div id="orgBody">${orgHTML()}</div></div>`;
@@ -2803,6 +2811,44 @@ function bgPosEffect(B) {
   return { h: Math.abs(dw - W) > 6, v: Math.abs(dh - H) > 6, box: name, side: M === 'left' || M === 'right' };
 }
 
+
+// ===== 規格「整段貼上」模式 =====
+// 每行一項；項目和內容用 Tab、全形／半形冒號、｜或兩個以上空白隔開。表格的標題列、分隔線自動略過。
+// 回傳 { rows: 讀到的規格, bad: 讀不到的行號（從 1 開始） }
+function parseSpecBulk(txt) {
+  const rows = [], bad = [];
+  const lines = String(txt || '').split(/\r?\n/);
+  const isSep = l => /^\|?\s*:?-{3,}/.test((l || '').trim());
+  lines.forEach((line, n) => {
+    if (isSep(line) || isSep(lines[n + 1])) return;          // 表格分隔線、表格標題列
+    let t = line.trim().replace(/^[-•・*]\s*/, '');
+    if (!t) return;
+    t = t.replace(/^\||\|$/g, '').trim();                    // 表格前後的 |
+    const m = t.match(/^(.{1,30}?)\s*(?:\t+|：|:|｜|\||\s{2,})\s*(.+)$/);
+    if (m && m[1].trim() && m[2].trim()) {
+      // 表格的標題列（例如「規格｜內容」「項目　說明」）不算規格
+      if (rows.length === 0 && /^(規格|項目|名稱|參數|spec(s|ification)?|item|name)$/i.test(m[1].trim()) && /^(內容|說明|規格|數值|參數值|value|description|detail(s)?)$/i.test(m[2].trim())) return;
+      rows.push([m[1].trim(), m[2].trim()]);
+    } else if (/^(.{1,30}?)\s*[：:｜|]\s*$/.test(t)) rows.push([t.replace(/\s*[：:｜|]\s*$/, '').trim(), '']);   // 只有項目、內容還沒填（例如「類型：」）
+    else bad.push(n + 1);
+  });
+  return { rows, bad };
+}
+// 規格表 → 文字（給整段編輯用）
+const specsToText = specs => (specs || []).filter(r => String(r[0] || '').trim() || String(r[1] || '').trim()).map(r => `${String(r[0] || '').trim()}：${String(r[1] || '').trim()}`).join('\n');
+// 整段貼上框下面的即時提示
+function bulkCountText(txt) {
+  const { rows, bad } = parseSpecBulk(txt);
+  if (!String(txt || '').trim()) return '把規格貼進來，每行一項。';
+  const empty = rows.filter(r => !r[1]).length;
+  return `會填入 <b>${rows.length}</b> 列規格${empty ? `（其中 ${empty} 列還沒填內容）` : ''}` + (bad.length ? `；<span class="bad">第 ${bad.slice(0, 8).join('、')}${bad.length > 8 ? '…' : ''} 行讀不到</span>（項目和內容中間要用冒號、Tab 或「｜」隔開）` : '');
+}
+document.addEventListener('input', e => {
+  const ta = e.target.closest && e.target.closest('textarea[data-bulk]'); if (!ta) return;
+  const p = doc.pages[+ta.dataset.bulk]; if (p && specBulk[p.id]) specBulk[p.id].text = ta.value;   // 先記住，編輯區重畫也不會不見
+  const c = document.querySelector(`[data-bulkcount="${ta.dataset.bulk}"]`); if (c) c.innerHTML = bulkCountText(ta.value);
+}, true);
+
 // ===== 事件 =====
 $('#ed').addEventListener('input', e => {
   const t = e.target; if (!t.dataset.path) return;
@@ -2957,6 +3003,24 @@ $('#ed').addEventListener('click', e => {
     case 'delPage': if (!confirmTwice(b, 'p' + P[i].id)) return; P.splice(i, 1); if (!P.length) P.push(blankSingle()); break;
     case 'addSingle': { const np = blankSingle(); P.push(np); setSec('p:' + np.id, true); break; }   // 新增的產品自動展開
     case 'addList': { const np = blankListPage(); P.push(np); setSec('p:' + np.id, true); break; }
+    case 'specMode': {   // 切換「逐列輸入／整段貼上」
+      const q = P[i];
+      if (b.dataset.v === 'bulk') { specBulk[q.id] = { text: specsToText(q.specs) }; renderEditor(); setTimeout(() => { const ta = document.querySelector(`[data-bulk="${i}"]`); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 0); }
+      else { delete specBulk[q.id]; renderEditor(); }
+      return;
+    }
+    case 'bulkApply': {   // 整段貼上 → 規格表
+      const q = P[i], ta = document.querySelector(`[data-bulk="${i}"]`), { rows, bad } = parseSpecBulk(ta ? ta.value : '');
+      if (!rows.some(r => r[1])) { toast('沒有讀到規格：每行要是「項目：內容」'); return; }
+      q._undo = { model: q.model, specs: JSON.parse(JSON.stringify(q.specs)), cat: q.cat };   // 可以按「↶ 復原成上一次的規格」
+      q.specs = rows; delete q.moved;
+      const C = catById(catOf(q));
+      if (C && doc.specAutoOrder !== 'off') q.specs = orderByCat(q.specs, C.id);   // 照分類邏輯排（顏色固定最後）
+      else q.specs = colorLast(q.specs);
+      delete specBulk[q.id];
+      toast(`已填入 ${rows.filter(r => r[1]).length} 列規格${C ? `，分類「${C.name}」，已照邏輯排好` : ''}${bad.length ? `（有 ${bad.length} 行讀不到，沒有放進去）` : ''}`);
+      break;
+    }
     case 'specAdd': P[i].specs.push(['', '']); break;
     case 'specDel': P[i].specs.splice(j, 1); break;
     case 'specUp': noteMoved(P[i], P[i].specs[j]); swap(P[i].specs, j, j - 1); break;
@@ -3154,6 +3218,7 @@ const FETCH_SERVER = 'Parallel Search';
 const SESSION = 'pricelist-' + uid() + uid() + uid();
 let mcp = null, sample = null;
 const fetchState = {};   // 每個產品的抓取狀態（不存檔）
+const specBulk = {};     // 哪些產品正在用「整段貼上」：{ 產品id: { text } }（不存檔）
 const pasteOpen = {};    // 公開版：哪個產品打開了「一次貼上」
 let aiHint = '自動抓取功能載入中…';
 const aiReady = () => !!(mcp && sample);
