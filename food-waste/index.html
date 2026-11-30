@@ -45,6 +45,9 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
 .total .n{font-size:clamp(52px,14vw,72px);font-weight:900;line-height:1.05}
 .total .n small{font-size:24px;margin-left:4px}
 .total .u{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;font-size:18px;font-weight:700;margin-top:4px}
+.reset{display:flex;width:100%;align-items:center;justify-content:center;gap:6px;margin-top:12px;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:16px;font-weight:700;color:var(--ink);cursor:pointer}
+.reset:hover{background:var(--bg)}.reset:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}.toast.on{opacity:1}
 .set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
 .set .full{grid-column:1/-1}
 .note{font-size:13px;color:var(--mute);margin-top:12px;line-height:1.7}
@@ -84,6 +87,7 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
       <div class="n" id="tb">0<small>桶</small></div>
       <div class="u"><span id="tl">0 公升</span><span id="tt">0 噸</span></div>
     </div>
+    <button type="button" class="reset" id="zero">↺ 歸零（清除天數、人數）</button>
 
     <div class="set">
       <div class="p full"><label for="pl">每人每天產生廚餘（公升）</label><input id="pl" class="sm" type="number" min="0" step="0.01" inputmode="decimal"></div>
@@ -94,6 +98,7 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
     <div class="note p">每天桶數 ＝ 人數 × 每人公升 ÷ 一桶公升，沒滿一桶以一桶計。<br>每人 0.38 公升是用先前的資料推算：80～100 桌（以一桌 10 人、約 900 人）一週 12 桶 → 12 × 200 ÷ 7 ÷ 900 ≈ 0.38 公升，可以直接改。</div>
   </div>
 </main>
+<div class="toast" id="toast" role="status"></div>
 <script>
 {
 const $ = s => document.getElementById(s);
@@ -131,6 +136,14 @@ function calc() {
   try { localStorage.setItem('kw-days', JSON.stringify({ mode, ...Object.fromEntries(FIELDS.map(k => [k, $(k).value])) })); } catch {}
 }
 document.addEventListener('input', calc);
+// 歸零：清掉天數、人數，每天桶數回到預設；公升、公斤、每人公升這些設定保留
+let tt;
+$('zero').addEventListener('click', () => {
+  ['wd', 'we', 'wdp', 'wep'].forEach(k => { $(k).value = ''; });
+  $('wdb').value = DEF.wdb; $('web').value = DEF.web;
+  calc(); $('wd').focus();
+  const t = $('toast'); t.textContent = '已歸零'; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1800);
+});
 document.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mode = b.dataset.mode; calc(); } });
 calc();
 }
