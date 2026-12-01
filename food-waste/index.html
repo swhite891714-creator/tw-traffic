@@ -44,6 +44,7 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
 .total span{font-size:14px;opacity:.85}
 .total .n{font-size:clamp(52px,14vw,72px);font-weight:900;line-height:1.05}
 .total .n small{font-size:24px;margin-left:4px}
+.total .full-line{font-size:14px;opacity:.9;margin-top:6px}
 .total .u{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;font-size:18px;font-weight:700;margin-top:4px}
 .reset{display:flex;width:100%;align-items:center;justify-content:center;gap:6px;margin-top:12px;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:16px;font-weight:700;color:var(--ink);cursor:pointer}
 .reset:hover{background:var(--bg)}.reset:focus-visible{outline:3px solid var(--o);outline-offset:2px}
@@ -86,6 +87,7 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
       <span id="days">合計 0 天</span>
       <div class="n" id="tb">0<small>桶</small></div>
       <div class="u"><span id="tl">0 公升</span><span id="tt">0 噸</span></div>
+      <div class="full-line" id="tf"></div>
     </div>
     <button type="button" class="reset" id="zero">↺ 歸零（清除所有輸入）</button>
 
@@ -103,6 +105,11 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
 {
 const $ = s => document.getElementById(s);
 const 數 = v => Math.max(0, +v || 0); // 照實際數字算，不進位
+// 拆成「滿桶數＋剩下公升」：達到一整桶的量才算一桶
+const 滿桶 = (b, L) => { const f = Math.floor(b + 1e-9); return { f, rest: Math.max(0, (b - f) * L) }; };
+const 桶說明 = (b, L) => { const { f, rest } = 滿桶(b, L); const r = fmt(rest, 1);
+  if (f === 0) return rest > 0 ? `未滿一桶（${r} 公升）` : '0 桶';
+  return rest > 0.05 ? `${f} 桶又 ${r} 公升` : `${f} 桶`; };
 const 整數 = v => Math.max(0, Math.round(+v || 0));
 const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('zh-TW', { maximumFractionDigits: d });
 // 預設值；這台裝置上次填的會記住
@@ -125,14 +132,15 @@ function calc() {
     const p1 = 整數($('wdp').value), p2 = 整數($('wep').value);
     const l1 = p1 * pl, l2 = p2 * pl;
     wdb = l1 / L; web = l2 / L;
-    wdNote = `${p1.toLocaleString('zh-TW')} 人 × ${pl} 公升 ＝ ${fmt(l1, 1)} 公升<br>→ 每天 <b>${fmt(wdb, 3)} 桶</b>`;
-    weNote = `${p2.toLocaleString('zh-TW')} 人 × ${pl} 公升 ＝ ${fmt(l2, 1)} 公升<br>→ 每天 <b>${fmt(web, 3)} 桶</b>`;
+    wdNote = `${p1.toLocaleString('zh-TW')} 人 × ${pl} 公升 ＝ ${fmt(l1, 1)} 公升<br>→ 每天 <b>${桶說明(wdb, L)}</b>${wdb % 1 > 1e-9 ? `（${fmt(wdb, 3)} 桶）` : ''}`;
+    weNote = `${p2.toLocaleString('zh-TW')} 人 × ${pl} 公升 ＝ ${fmt(l2, 1)} 公升<br>→ 每天 <b>${桶說明(web, L)}</b>${web % 1 > 1e-9 ? `（${fmt(web, 3)} 桶）` : ''}`;
   } else { wdb = 數($('wdb').value); web = 數($('web').value); }
   const a = wd * wdb, b = we * web, tot = a + b;
-  $('wdl').innerHTML = (wdNote ? wdNote + '<br>' : '') + `${wd} 天 × ${fmt(wdb, 3)} 桶 ＝ <b>${fmt(a)} 桶</b>`;
-  $('wel').innerHTML = (weNote ? weNote + '<br>' : '') + `${we} 天 × ${fmt(web, 3)} 桶 ＝ <b>${fmt(b)} 桶</b>`;
+  $('wdl').innerHTML = (wdNote ? wdNote + '<br>' : '') + `${wd} 天 × ${fmt(wdb, 3)} 桶 ＝ <b>${fmt(a, 3)} 桶</b>`;
+  $('wel').innerHTML = (weNote ? weNote + '<br>' : '') + `${we} 天 × ${fmt(web, 3)} 桶 ＝ <b>${fmt(b, 3)} 桶</b>`;
   $('days').textContent = `合計 ${wd + we} 天`;
-  $('tb').innerHTML = `${fmt(tot)}<small>桶</small>`;
+  $('tb').innerHTML = `${fmt(tot, 3)}<small>桶</small>`;
+  $('tf').textContent = tot > 0 ? `滿桶 ${滿桶(tot, L).f} 桶${滿桶(tot, L).rest > 0.05 ? `，另有 ${fmt(滿桶(tot, L).rest, 1)} 公升未滿一桶` : ''}` : '';
   $('tl').textContent = `${fmt(tot * L, 1)} 公升`;
   $('tt').textContent = `${fmt(tot * L * den / 1000)} 噸`;
   try { localStorage.setItem('kw-days', JSON.stringify({ mode, ...Object.fromEntries(FIELDS.map(k => [k, $(k).value])) })); } catch {}
