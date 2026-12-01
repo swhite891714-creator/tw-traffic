@@ -388,6 +388,43 @@ select.t{cursor:pointer}
 .page.bd-grid .prod .sl{border:1px solid #d5d5d5;border-top:2px solid var(--sa)}.page.bd-grid .prod .sl li{padding-left:6px;padding-right:6px}
 /* 項目欄不要底色 */
 .page.kb-none .prod.c .kv b,.page.kb-none .prod .sl li b{padding:0}
+/* ===== 表頭／上方線條樣式（hd-）===== */
+/* 粗色條 */
+.page.hd-thick .prod.c .kv,.page.hd-thick .prod .sl,.page.hd-thick .prod .stxt{border-top-width:5px}
+.page.hd-thick th{border-bottom:3px solid var(--sk)}
+/* 細線：白底、主色字、底下一條線 */
+.page.hd-line .prod.c .kv,.page.hd-line .prod .sl,.page.hd-line .prod .stxt{border-top-width:1px}
+.page.hd-line th{background:transparent;color:var(--sk);border-top:0;border-left:0;border-right:0;border-bottom:2px solid var(--sa)}
+/* 漸層 */
+.page.hd-grad .prod.c .kv,.page.hd-grad .prod .sl,.page.hd-grad .prod .stxt{border-top:0!important;background-image:linear-gradient(90deg,var(--sa),var(--sg));background-size:100% 4px;background-repeat:no-repeat;background-position:0 0;padding-top:4px}
+.page.hd-grad th:first-child{background:linear-gradient(90deg,var(--sa),var(--sm))}.page.hd-grad th:last-child{background:linear-gradient(90deg,var(--sm),var(--sg))}
+.page.hd-grad th{border-color:transparent}
+/* 標籤：上方一個「規格」小頁籤 */
+.page.hd-tab .prod.c .kv,.page.hd-tab .prod .sl,.page.hd-tab .prod .stxt{position:relative;margin-top:17px}
+.page.hd-tab .prod.c .kv::before,.page.hd-tab .prod .sl::before,.page.hd-tab .prod .stxt::before{content:'規格 SPECS';position:absolute;left:0;top:-17px;height:15px;line-height:15px;background:var(--sa);color:var(--sh);font-size:9.5px;font-weight:800;letter-spacing:.06em;padding:0 10px;border-radius:5px 5px 0 0}
+.page.hd-tab th:first-child{border-top-left-radius:6px}.page.hd-tab th:last-child{border-top-right-radius:6px}
+.page.hd-tab .stw table{border-collapse:separate;border-spacing:0}.page.hd-tab .stw td{border-top:0;border-left:0}.page.hd-tab .stw td:first-child{border-left:1px solid #c9c9c9}
+/* 無：不要上方線條、表頭不上色 */
+.page.hd-none .prod.c .kv,.page.hd-none .prod .sl,.page.hd-none .prod .stxt{border-top:0!important}
+.page.hd-none th{background:transparent;color:var(--sk)}
+/* ===== 項目欄：主色色塊（白字或黑字自動）===== */
+.page.kb-solid td.k{color:var(--sh)}
+/* ===== 外框（frm-）===== */
+.page.frm-card .prod.c .kv,.page.frm-card .prod .sl,.page.frm-card .prod .stxt{border:1px solid #d9d9d9;border-radius:8px;padding-left:10px;padding-right:10px}
+.page.frm-card.hd-solid .prod.c .kv,.page.frm-card.hd-solid .prod .sl,.page.frm-card.hd-solid .prod .stxt{border-top:3px solid var(--sa)}
+.page.frm-card.hd-thick .prod.c .kv,.page.frm-card.hd-thick .prod .sl,.page.frm-card.hd-thick .prod .stxt{border-top:5px solid var(--sa)}
+.page.frm-card .stw{border:1px solid #c9c9c9;border-radius:8px;overflow:hidden}.page.frm-card .stw table{border-style:hidden}
+.page.frm-soft .prod.c .kv,.page.frm-soft .prod .sl,.page.frm-soft .prod .stxt{background-color:var(--sf);border-radius:8px;padding-left:10px;padding-right:10px}
+.page.frm-soft .stw{background:var(--sf);border-radius:8px;overflow:hidden;padding:6px}.page.frm-soft .stw table{border-style:hidden}
+.page.frm-card .prod.c .kv div:last-child,.page.frm-card .prod.c .kv div:nth-last-child(2):nth-child(odd),.page.frm-card .prod .sl li:last-child{border-bottom:0}
+/* 一鍵樣式的小預覽 */
+.ssps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 8px}
+.ssp{border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 6px 4px;display:flex;flex-direction:column;gap:4px;align-items:stretch;cursor:pointer;color:#333}
+.ssp.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+.ssp small{font-size:11px;text-align:center;color:var(--sub)}
+.ssp .mini{height:34px;display:flex;flex-direction:column;gap:2px;position:relative}
+.ssp .mini i{display:flex;gap:3px;height:7px;align-items:center}
+.ssp .mini i b{width:30%;height:5px;border-radius:2px}.ssp .mini i u{flex:1;height:3px;background:#ddd;border-radius:2px}
 /* 斑馬紋 */
 .page.zebra tr:nth-child(odd) td:not(.k){background:var(--zb)}
 .page.zebra .prod.c .kv div:nth-child(4n+3),.page.zebra .prod.c .kv div:nth-child(4n+4){background:var(--zb)}
@@ -636,12 +673,32 @@ const defaultTS = () => ({ show: true, sub: '', color: '#D7261E', subColor: '#55
 const MAX_TITLE_IMGS = 3;
 const SWATCHES = ['#D7261E', '#111111', '#E08A00', '#1F4E9C', '#2E7D32', '#6B3FA0', '#555555', '#FFFFFF'];
 // 規格區的樣式預設值
-const defaultSS = () => ({ accent: '#FFAE00', keyBg: 'gray', border: 'lines', zebra: false, font: 'm',
+const defaultSS = () => ({ accent: '#FFAE00', keyBg: 'gray', border: 'lines', zebra: false, font: 'm', head: 'solid', frame: 'none',
   // 價格樣式：字級、顏色、粗細、跟型號同一行或換行、標示方式、標籤文字大小
   priceSize: 'm', pricePx: '20', priceColor: '#111111', priceWeight: '700', priceLayout: 'inline', priceMark: 'plain', priceMarkColor: '#D7261E', priceLabel: 'small',
   priceL1: '定價', priceL2: '建議售價', priceShow: 'both', priceSplit: 'row', priceMarkOn: 'both', priceStrike: 'off',
   // 商品標題（型號）樣式
   modelSize: 'm', modelPx: '24', modelColor: '#111111', modelWeight: '900', modelFont: 'sans' });
+// 一鍵樣式：[代號, 名稱, 設定]
+const SS_PRESETS = [
+  ['classic', '經典', { head: 'solid', keyBg: 'gray', border: 'lines', zebra: false, frame: 'none' }],
+  ['clean', '清爽細線', { head: 'line', keyBg: 'none', border: 'lines', zebra: false, frame: 'none' }],
+  ['bold', '粗色條', { head: 'thick', keyBg: 'tint', border: 'lines', zebra: false, frame: 'none' }],
+  ['grad', '漸層', { head: 'grad', keyBg: 'tint', border: 'lines', zebra: true, frame: 'none' }],
+  ['block', '色塊項目', { head: 'solid', keyBg: 'solid', border: 'lines', zebra: false, frame: 'none' }],
+  ['card', '圓角卡片', { head: 'tab', keyBg: 'tint', border: 'lines', zebra: false, frame: 'card' }],
+  ['soft', '淡色底', { head: 'none', keyBg: 'none', border: 'none', zebra: true, frame: 'soft' }],
+  ['grid', '格線表格', { head: 'solid', keyBg: 'gray', border: 'grid', zebra: true, frame: 'none' }],
+];
+const ssPresetOn = (S, c) => Object.keys(c).every(k => String(S[k] ?? defaultSS()[k]) === String(c[k]));
+// 一鍵樣式的小縮圖：用目前的主色畫出大概的樣子
+function miniSS(c, a) {
+  const lite = mix(a, '#FFFFFF', 0.82), top = { solid: `border-top:2px solid ${a}`, thick: `border-top:4px solid ${a}`, line: `border-top:1px solid ${a}`, grad: `border-top:3px solid ${mix(a, '#FFFFFF', 0.3)}`, tab: `border-top:2px solid ${a}`, none: '' }[c.head] || '';
+  const kb = c.keyBg === 'solid' ? a : c.keyBg === 'tint' ? lite : c.keyBg === 'gray' ? '#e6e6e6' : 'transparent';
+  const box = c.frame === 'card' ? 'border:1px solid #ccc;border-radius:4px;padding:2px 3px;' : c.frame === 'soft' ? `background:${mix(a, '#FFFFFF', 0.9)};border-radius:4px;padding:2px 3px;` : '';
+  const row = k => `<i style="${c.border === 'grid' ? 'outline:1px solid #ddd;' : ''}${c.zebra && k % 2 ? `background:${mix(a, '#FFFFFF', 0.9)};` : ''}"><b style="background:${kb};${c.keyBg === 'none' ? `outline:1px solid ${lite}` : ''}"></b><u></u></i>`;
+  return `<span class="mini" style="${box}${top}${c.head === 'tab' ? `;margin-top:5px` : ''}">${c.head === 'tab' ? `<em style="position:absolute;left:0;top:-6px;width:22px;height:5px;background:${a};border-radius:2px 2px 0 0"></em>` : ''}${row(0)}${row(1)}${row(2)}</span>`;
+}
 const SPEC_SW = ['#FFAE00', '#D7261E', '#111111', '#1F4E9C', '#2E7D32', '#6B3FA0', '#8A8A8A', '#D9D9D9'];
 // 頁面背景的預設值（四層：底色紋理、背景圖、裝飾、浮水印；預設全部不使用）
 // 一張背景圖自己的設定（可以有好幾張，例如不同品牌用不同背景）
@@ -845,8 +902,10 @@ const blendA = () => Math.max(0.2, Math.min(1, (+doc.blendAmt || 70) / 100));
 function specVars() {
   const S = doc.specStyle || defaultSS(), a = cleanColor(S.accent);
   const head = lum(a) > 0.6 ? '#111111' : '#FFFFFF';                 // 表頭文字：淺色主色用黑字，深色主色用白字
-  const key = lum(a) > 0.5 ? mix(a, '#000000', 0.55) : a;            // 項目文字：太淺的主色加深才看得清楚
-  const kb = S.keyBg === 'none' ? 'transparent' : S.keyBg === 'tint' ? mix(a, '#FFFFFF', 0.86) : '#F4F4F4';
+  const key = S.keyBg === 'solid' ? head : lum(a) > 0.5 ? mix(a, '#000000', 0.55) : a;   // 項目文字：太淺的主色加深才看得清楚；主色色塊時用白字或黑字
+  const kb = S.keyBg === 'none' ? 'transparent' : S.keyBg === 'tint' ? mix(a, '#FFFFFF', 0.86) : S.keyBg === 'solid' ? a : '#F4F4F4';
+  // 漸層、淡色底用的顏色
+  const ex = `;--sg:${mix(a, '#FFFFFF', 0.6)};--sm:${mix(a, '#FFFFFF', 0.3)};--sf:${mix(a, '#FFFFFF', 0.93)}`;
   const zb = mix(a, '#FFFFFF', 0.92);
   // 自訂字級：規格文字用 --fs（px）
   const fs = S.font === 'c' ? `;--fs:${Math.max(9, Math.min(24, +S.fontPx || 15))}px` : '';
@@ -859,14 +918,14 @@ function specVars() {
   if (blendOn()) {
     const A = blendA();
     const kb2 = kb === 'transparent' ? kb : rgba(kb, A * 0.85), zb2 = rgba(zb, A * 0.7);
-    return `--sa:${rgba(a, Math.min(1, A + 0.15))};--sh:${head};--sk:${key};--kb:${kb2};--zb:${zb2}${fs}${pv}${mv}`;
+    return `--sa:${rgba(a, Math.min(1, A + 0.15))};--sh:${head};--sk:${key};--kb:${kb2};--zb:${zb2}${fs}${pv}${mv}${ex}`;
   }
-  return `--sa:${a};--sh:${head};--sk:${key};--kb:${kb};--zb:${zb}${fs}${pv}${mv}`;
+  return `--sa:${a};--sh:${head};--sk:${key};--kb:${kb};--zb:${zb}${fs}${pv}${mv}${ex}`;
 }
 function specCls() {
   const S = doc.specStyle || defaultSS();
   const bp = blendOn() && doc.blendPanel && doc.blendPanel !== 'none' ? ' bp-' + esc(doc.blendPanel) : '';
-  return `${bp} bd-${esc(S.border)} fs-${esc(S.font)}${S.zebra ? ' zebra' : ''}${S.keyBg === 'none' ? ' kb-none' : ''} pm-${esc(S.priceMark || 'plain')}${S.priceLayout === 'below' ? ' pl-below' : ''}${S.priceLabel === 'same' ? '' : ' plab-s'}${S.priceSplit === 'col' ? ' ps-col' : ''}${S.priceStrike === 'on' ? ' p1-strike' : ''} pmo-${esc(S.priceMarkOn || 'both')}${S.priceShow && S.priceShow !== 'both' ? ' pshow-' + esc(S.priceShow) : ''}${S.modelSize && S.modelSize !== 'm' ? ' mcust' : ''}`;
+  return `${bp} bd-${esc(S.border)} fs-${esc(S.font)} hd-${esc(S.head || 'solid')} frm-${esc(S.frame || 'none')}${S.keyBg === 'solid' ? ' kb-solid' : ''}${S.zebra ? ' zebra' : ''}${S.keyBg === 'none' ? ' kb-none' : ''} pm-${esc(S.priceMark || 'plain')}${S.priceLayout === 'below' ? ' pl-below' : ''}${S.priceLabel === 'same' ? '' : ' plab-s'}${S.priceSplit === 'col' ? ' ps-col' : ''}${S.priceStrike === 'on' ? ' p1-strike' : ''} pmo-${esc(S.priceMarkOn || 'both')}${S.priceShow && S.priceShow !== 'both' ? ' pshow-' + esc(S.priceShow) : ''}${S.modelSize && S.modelSize !== 'm' ? ' mcust' : ''}`;
 }
 // ===== 頁面背景圖層 =====
 const rgba = (h, a) => { const [r, g, b] = rgbOf(h); return `rgba(${r},${g},${b},${a})`; };
@@ -1785,7 +1844,7 @@ const TEMPLATES = [
     spec: { accent: '#A1887F', keyBg: 'tint', zebra: false, modelColor: '#4E342E', modelFont: 'serif', priceMark: 'color', priceMarkColor: '#8D4B2B', priceMarkOn: 'p2' } }];
 // 版型會動到的項目（只有顏色、字型、標示方式）
 const TPL_TS = ['style', 'accent', 'color', 'subColor', 'font'];
-const TPL_SS = ['accent', 'keyBg', 'modelColor', 'modelFont', 'priceMark', 'priceMarkColor', 'priceMarkOn', 'priceStrike'];
+const TPL_SS = ['accent', 'keyBg', 'head', 'frame', 'border', 'zebra', 'modelColor', 'modelFont', 'priceMark', 'priceMarkColor', 'priceMarkOn', 'priceStrike'];
 const pick = (o, ks) => { const r = {}; ks.forEach(k => { r[k] = o[k] === undefined ? null : o[k]; }); return r; };
 const putBack = (o, v) => Object.keys(v).forEach(k => { if (v[k] === null) delete o[k]; else o[k] = v[k]; });
 // 回到套版型之前的樣子
@@ -1888,7 +1947,7 @@ function prodBlockHTML(p) {
     ${modelHTML(p)}
     <div class="price">${priceHTML(p)}</div>
     ${bul.length ? `<ul class="bul">${bul.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
-    ${p.specFreeOn ? specTextHTML(p) : table}</div></div>`;
+    ${p.specFreeOn ? specTextHTML(p) : `<div class="stw">${table}</div>`}</div></div>`;
 }
 // 產品頁：放一個或多個產品區塊
 function prodPageHTML(items, dense, title) {
@@ -2408,10 +2467,14 @@ function renderEditor() {
     <p class="hint">列數少：合併相關項目、濃縮重點；列數多：分門別類拆開。都不會刪掉資訊，你的規格表也不會被改動。</p>
     ${doc.maxRows !== 'all' ? `<div class="fitbar"><span class="hint" data-fitstat style="margin:0;flex:1">${esc(fitRun.busy ? `Claude 依列數整理中… ${fitRun.done} / ${fitRun.total}` : fitRun.msg)}</span>
       <button class="btn sm" data-act="fitAll" ${!sample || fitRun.busy ? 'disabled' : ''}>✦ 用 Claude 重新整理全部</button></div>` : ''}` : ''}
+    <label class="f">一鍵樣式（按一下套用，下面可以再細調）</label>
+    <div class="ssps">${SS_PRESETS.map(([k, n, c]) => `<button class="ssp${ssPresetOn(S, c) ? ' on' : ''}" data-act="ssPreset" data-v="${k}" title="${esc(n)}">${miniSS(c, cleanColor(S.accent))}<small>${esc(n)}</small></button>`).join('')}</div>
     <label class="f">主色（${doc.specMode === 'full' ? '表頭底色' : '上方線條與項目文字'}）</label>
     <div class="sws">${SPEC_SW.map(c => `<button class="sw${S.accent.toLowerCase() === c.toLowerCase() ? ' on' : ''}" style="background:${c}" data-act="ss" data-k="accent" data-v="${c}" aria-label="顏色 ${c}"></button>`).join('')}
       <label class="cpick" title="自訂顏色"><input type="color" data-path="specStyle.accent" value="${cleanColor(S.accent)}">自訂</label></div>
-    <div class="two"><div><label class="f">項目欄底色</label>${sseg('keyBg', [['none', '無'], ['gray', '淺灰'], ['tint', '淡主色']])}</div>
+    <label class="f">${doc.specMode === 'full' ? '表頭樣式' : '上方線條樣式'}</label>${sseg('head', [['solid', '標準'], ['thick', '粗色條'], ['line', '細線'], ['grad', '漸層'], ['tab', '規格標籤'], ['none', '無']])}
+    <label class="f">外框</label>${sseg('frame', [['none', '無'], ['card', '圓角外框'], ['soft', '淡色底']])}
+    <div class="two"><div><label class="f">項目欄底色</label>${sseg('keyBg', [['none', '無'], ['gray', '淺灰'], ['tint', '淡主色'], ['solid', '主色色塊']])}</div>
     <div><label class="f">線條</label>${sseg('border', [['grid', '格線'], ['lines', '橫線'], ['none', '無']])}</div></div>
     <div class="two"><div><label class="f">斑馬紋（隔列底色）</label>${sseg('zebra', [['false', '關'], ['true', '開']])}</div>
     <div><label class="f">字級</label>${sseg('font', [['s', '小'], ['m', '中'], ['l', '大'], ['c', '自訂']])}</div></div>
@@ -3537,6 +3600,7 @@ $('#ed').addEventListener('click', e => {
       }
       break;
     }
+    case 'ssPreset': { const c = (SS_PRESETS.find(x => x[0] === b.dataset.v) || [])[2]; if (!c) return; Object.assign(doc.specStyle, c); toast(`已套用「${SS_PRESETS.find(x => x[0] === b.dataset.v)[1]}」規格樣式`); break; }
     case 'ss': { const k = b.dataset.k, v = b.dataset.v; doc.specStyle[k] = k === 'zebra' ? v === 'true' : v; break; }
     case 'imgLayout': doc.imgLayout = b.dataset.v; break;
     case 'pgap': {
