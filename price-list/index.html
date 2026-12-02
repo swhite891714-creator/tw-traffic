@@ -419,7 +419,7 @@ select.t{cursor:pointer}
 .page.frm-soft .stw{background:var(--sf);border-radius:8px;overflow:hidden;padding:6px}.page.frm-soft .stw table{border-style:hidden}
 .page.frm-card .prod.c .kv div:last-child,.page.frm-card .prod.c .kv div:nth-last-child(2):nth-child(odd),.page.frm-card .prod .sl li:last-child{border-bottom:0}
 /* 合併項目名稱的分隔 */
-.page .kp{white-space:nowrap}
+.page .kp,.page .kl{white-space:nowrap}
 .page .ksd{font-style:normal;color:var(--sa);margin:0 1px;font-weight:900}
 .page.kb-solid .ksd{color:inherit;opacity:.7}
 .page .ksb{display:inline-block;width:1px;height:.85em;background:currentColor;opacity:.35;margin:0 5px;vertical-align:-.05em}
@@ -693,9 +693,17 @@ function keyHTML(k) {
   const parts = String(k || '').split(/\s*[／/]\s*/).map(x => x.trim()).filter(Boolean);
   const m = (doc.specStyle || {}).keySep || 'dot';
   if (parts.length < 2 || m === 'slash') return esc(k);
-  const kp = x => `<span class="kp">${esc(x)}</span>`;   // 每個名稱不從中間斷行，只在分隔處換行
-  if (m === 'dot') return parts.map(kp).join('<i class="ksd">・</i>');
-  if (m === 'bar') return parts.map(kp).join('<i class="ksb"></i>');
+  // 每種呈現方式的項目欄大約放得下幾個中文字（英數字算半個）
+  const cap = { list: 5, compact: 8, full: 10 }[doc.specMode] || 8;
+  const wOf = t => [...t].reduce((a, ch) => a + (/[⺀-￿]/.test(ch) ? 1 : 0.55), 0);
+  const kp = x => wOf(x) > cap ? esc(x) : `<span class="kp">${esc(x)}</span>`;   // 名稱本身不從中間斷行（太長的才讓它自己換行）
+  if (m === 'dot' || m === 'bar') {
+    const sepW = m === 'dot' ? 0.7 : 0.6, lines = []; let cur = [], cw = 0;
+    parts.forEach(p => { const pw = wOf(p); if (cur.length && cw + sepW + pw > cap) { lines.push(cur); cur = []; cw = 0; } cw += (cur.length ? sepW : 0) + pw; cur.push(p); });
+    if (cur.length) lines.push(cur);
+    const sep = m === 'dot' ? '<i class="ksd">・</i>' : '<i class="ksb"></i>';
+    return lines.map(l => `<span class="kl">${l.map(kp).join(sep)}</span>`).join('<br>');   // 每一行不再自己斷開，圓點才不會掛在行尾
+  }
   if (m === 'stack') return `<span class="kst">${parts.map(p => `<span>${esc(p)}</span>`).join('')}</span>`;
   if (m === 'sub') return `${kp(parts[0])}<small class="kss">${parts.slice(1).map(kp).join('・')}</small>`;
   return esc(k);
@@ -1965,7 +1973,7 @@ function prodBlockHTML(p) {
   if (doc.specMode === 'list') return prodListHTML(p);
   if (doc.specMode !== 'full') return prodCompactHTML(p);
   const bul = (p.bullets || '').split('\n').map(s => s.trim()).filter(Boolean);
-  const rows = p.specs.filter(r => (r[1] || '').trim());
+  const rows = colorLast(p.specs.filter(r => (r[1] || '').trim()));   // 完整表格也照規則：顏色、備註放最後
   const table = rows.length
     ? `<table><tr><th>項目</th><th>規格與特色</th></tr>${rows.map(r => `<tr><td class="k">${keyHTML(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`
     : `<table><tr><th>項目</th><th>規格與特色</th></tr><tr><td class="k ph">項目</td><td class="ph">填入規格，或貼官方網址自動抓取</td></tr></table>`;
