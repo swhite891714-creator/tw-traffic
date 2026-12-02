@@ -369,6 +369,7 @@ select.t{cursor:pointer}
 .prod.c .model{font-size:21px}
 .prod.c .price{font-size:14px;margin:0}
 .prod.c .kv{display:grid;grid-template-columns:1fr 1fr;border-top:2px solid var(--sa)}
+.prod.c .kv>.kvn{grid-column:1/-1}   /* 備註：單獨一整排 */
 /* 自由文字規格：貼什麼印什麼 */
 .prod .stxt{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.55;color:#222;border-top:2px solid var(--sa);padding-top:6px}
 .page.fs-c .prod .stxt{font-size:var(--fs)!important}
@@ -1257,12 +1258,16 @@ const COLOR_RE = /顏色|配色|色彩|顏色選擇|可選色|colou?rs?\b|finish
 const isColorKey = k => COLOR_RE.test(String(k || ''));
 // 合併列裡只要有顏色（例如「尺寸／顏色」）也算顏色列
 const isColorRow = r => String(r[0] || '').split(/[／/、,，&＋+]/).some(x => isColorKey(x.trim()));
-// 把顏色列移到最後，其他列的先後不變；空白列仍放在最後面
+// ===== 固定規則：規格裡有「備註」，備註一律單獨放在最下面（顏色之後） =====
+const NOTE_RE = /^(備註|附註|註記|註|注意事項|注意|特別說明|其他說明|remarks?|notes?)$/i;
+const isNoteKey = k => NOTE_RE.test(String(k || '').trim());
+const isNoteRow = r => String(r[0] || '').split(/[／/、,，&＋+]/).some(x => isNoteKey(x.trim()));
+// 把顏色列、備註列移到最後（順序：其他 → 顏色 → 備註），其他列的先後不變；空白列仍放在最後面
 function colorLast(rows) {
   const blank = r => !String(r[0] || '').trim() && !String(r[1] || '').trim();
-  const a = [], col = [], bl = [];
-  rows.forEach(r => (blank(r) ? bl : isColorRow(r) ? col : a).push(r));
-  return [...a, ...col, ...bl];
+  const a = [], col = [], note = [], bl = [];
+  rows.forEach(r => (blank(r) ? bl : isNoteRow(r) ? note : isColorRow(r) ? col : a).push(r));
+  return [...a, ...col, ...note, ...bl];
 }
 function orderRowsByCat(rows, cid) {
   const c = catById(cid); if (!c) return rows;
@@ -1410,7 +1415,7 @@ function autoMerge(rows, n, cid) {
   if (rows.length <= n) return rows;
   // 有分類：只把同一段的項目併在一起（例如電池＋續航），不跨段；沒分類才用「意思相近」分組
   const C = catById(cid);
-  const it = colorLast(rows).map(r => ({ k: [r[0]], v: [r[1]], c: isColorKey(r[0]) ? 'color' : C ? (placeKey(r[0], C) || { x: '' }).x : clusterOf(r[0]) }));
+  const it = colorLast(rows).map(r => ({ k: [r[0]], v: [r[1]], c: isNoteKey(r[0]) ? 'note' : isColorKey(r[0]) ? 'color' : C ? (placeKey(r[0], C) || { x: '' }).x : clusterOf(r[0]) }));
   const len = x => x.v.join('').length;
   while (it.length > n) {
     let best = null;
@@ -1420,10 +1425,11 @@ function autoMerge(rows, n, cid) {
       if (!best || sc > best.sc) best = { a, b, sc };
     }
     if (!best) for (let a = 0; a + 1 < it.length; a++) {
-      if ((it[a].c === 'color' || it[a + 1].c === 'color') && it.length > 2) continue;   // 顏色固定單獨一列放最後，不拿來合併
+      if (['color', 'note'].includes(it[a].c) || ['color', 'note'].includes(it[a + 1].c)) continue;   // 顏色、備註固定單獨一列放最後，不拿來合併
       const sc = -(len(it[a]) + len(it[a + 1]));                           // 沒有同類的：併相鄰、字最少的兩列
       if (!best || sc > best.sc) best = { a, b: a + 1, sc };
     }
+    if (!best) best = { a: 0, b: 1 };   // 只剩顏色、備註可併（列數設得非常少）：只好併相鄰的
     const A = it[best.a], B = it.splice(best.b, 1)[0];
     A.k.push(...B.k); A.v.push(...B.v);
   }
@@ -1916,7 +1922,7 @@ const prodSty = p => { if (p.imgSize !== 'w' || doc.imgCol === 'top') return '';
 function prodCompactHTML(p) {
   const rows = shownRows(p);
   const kv = rows.length
-    ? rows.map(r => `<div><b>${esc(r[0])}</b>${esc(r[1])}</div>`).join('')
+    ? rows.map(r => `<div${isNoteKey(r[0]) ? ' class="kvn"' : ''}><b>${esc(r[0])}</b>${esc(r[1])}</div>`).join('')
     : `<div class="ph"><b>規格</b>填入規格，或貼官方網址自動抓取</div>`;
   return `<div class="prod c${prodCls(p)}"${prodSty(p)}>${picsHTML(p)}<div class="pr">
     <div class="mh">${modelHTML(p)}
