@@ -418,6 +418,14 @@ select.t{cursor:pointer}
 .page.frm-soft .prod.c .kv,.page.frm-soft .prod .sl,.page.frm-soft .prod .stxt{background-color:var(--sf);border-radius:8px;padding-left:10px;padding-right:10px}
 .page.frm-soft .stw{background:var(--sf);border-radius:8px;overflow:hidden;padding:6px}.page.frm-soft .stw table{border-style:hidden}
 .page.frm-card .prod.c .kv div:last-child,.page.frm-card .prod.c .kv div:nth-last-child(2):nth-child(odd),.page.frm-card .prod .sl li:last-child{border-bottom:0}
+/* 合併項目名稱的分隔 */
+.page .kp{white-space:nowrap}
+.page .ksd{font-style:normal;color:var(--sa);margin:0 1px;font-weight:900}
+.page.kb-solid .ksd{color:inherit;opacity:.7}
+.page .ksb{display:inline-block;width:1px;height:.85em;background:currentColor;opacity:.35;margin:0 5px;vertical-align:-.05em}
+.page .kst{display:inline-flex;flex-direction:column;line-height:1.2;vertical-align:top}
+.page td.k .kst{display:flex;align-items:center}
+.page .kss{font-size:.78em;font-weight:500;opacity:.75;margin-left:4px}
 /* 一鍵樣式的小預覽 */
 .ssps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 8px}
 .ssp{border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 6px 4px;display:flex;flex-direction:column;gap:4px;align-items:stretch;cursor:pointer;color:#333}
@@ -674,12 +682,24 @@ const defaultTS = () => ({ show: true, sub: '', color: '#D7261E', subColor: '#55
 const MAX_TITLE_IMGS = 3;
 const SWATCHES = ['#D7261E', '#111111', '#E08A00', '#1F4E9C', '#2E7D32', '#6B3FA0', '#555555', '#FFFFFF'];
 // 規格區的樣式預設值
-const defaultSS = () => ({ accent: '#FFAE00', keyBg: 'gray', border: 'lines', zebra: false, font: 'm', head: 'solid', frame: 'none',
+const defaultSS = () => ({ accent: '#FFAE00', keyBg: 'gray', border: 'lines', zebra: false, font: 'm', head: 'solid', frame: 'none', keySep: 'dot',
   // 價格樣式：字級、顏色、粗細、跟型號同一行或換行、標示方式、標籤文字大小
   priceSize: 'm', pricePx: '20', priceColor: '#111111', priceWeight: '700', priceLayout: 'inline', priceMark: 'plain', priceMarkColor: '#D7261E', priceLabel: 'small',
   priceL1: '定價', priceL2: '建議售價', priceShow: 'both', priceSplit: 'row', priceMarkOn: 'both', priceStrike: 'off',
   // 商品標題（型號）樣式
   modelSize: 'm', modelPx: '24', modelColor: '#111111', modelWeight: '900', modelFont: 'sans' });
+// 合併的項目名稱怎麼分隔：slash 斜線、dot 小圓點、bar 細直線、stack 上下排、sub 主名稱＋小字
+function keyHTML(k) {
+  const parts = String(k || '').split(/\s*[／/]\s*/).map(x => x.trim()).filter(Boolean);
+  const m = (doc.specStyle || {}).keySep || 'dot';
+  if (parts.length < 2 || m === 'slash') return esc(k);
+  const kp = x => `<span class="kp">${esc(x)}</span>`;   // 每個名稱不從中間斷行，只在分隔處換行
+  if (m === 'dot') return parts.map(kp).join('<i class="ksd">・</i>');
+  if (m === 'bar') return parts.map(kp).join('<i class="ksb"></i>');
+  if (m === 'stack') return `<span class="kst">${parts.map(p => `<span>${esc(p)}</span>`).join('')}</span>`;
+  if (m === 'sub') return `${kp(parts[0])}<small class="kss">${parts.slice(1).map(kp).join('・')}</small>`;
+  return esc(k);
+}
 // 一鍵樣式：[代號, 名稱, 設定]
 const SS_PRESETS = [
   ['classic', '經典', { head: 'solid', keyBg: 'gray', border: 'lines', zebra: false, frame: 'none' }],
@@ -1850,7 +1870,7 @@ const TEMPLATES = [
     spec: { accent: '#A1887F', keyBg: 'tint', zebra: false, modelColor: '#4E342E', modelFont: 'serif', priceMark: 'color', priceMarkColor: '#8D4B2B', priceMarkOn: 'p2' } }];
 // 版型會動到的項目（只有顏色、字型、標示方式）
 const TPL_TS = ['style', 'accent', 'color', 'subColor', 'font'];
-const TPL_SS = ['accent', 'keyBg', 'head', 'frame', 'border', 'zebra', 'modelColor', 'modelFont', 'priceMark', 'priceMarkColor', 'priceMarkOn', 'priceStrike'];
+const TPL_SS = ['accent', 'keyBg', 'head', 'frame', 'border', 'zebra', 'keySep', 'modelColor', 'modelFont', 'priceMark', 'priceMarkColor', 'priceMarkOn', 'priceStrike'];
 const pick = (o, ks) => { const r = {}; ks.forEach(k => { r[k] = o[k] === undefined ? null : o[k]; }); return r; };
 const putBack = (o, v) => Object.keys(v).forEach(k => { if (v[k] === null) delete o[k]; else o[k] = v[k]; });
 // 回到套版型之前的樣子
@@ -1922,7 +1942,7 @@ const prodSty = p => { if (p.imgSize !== 'w' || doc.imgCol === 'top') return '';
 function prodCompactHTML(p) {
   const rows = shownRows(p);
   const kv = rows.length
-    ? rows.map(r => `<div${isNoteKey(r[0]) ? ' class="kvn"' : ''}><b>${esc(r[0])}</b>${esc(r[1])}</div>`).join('')
+    ? rows.map(r => `<div${isNoteKey(r[0]) ? ' class="kvn"' : ''}><b>${keyHTML(r[0])}</b>${esc(r[1])}</div>`).join('')
     : `<div class="ph"><b>規格</b>填入規格，或貼官方網址自動抓取</div>`;
   return `<div class="prod c${prodCls(p)}"${prodSty(p)}>${picsHTML(p)}<div class="pr">
     <div class="mh">${modelHTML(p)}
@@ -1933,7 +1953,7 @@ function prodCompactHTML(p) {
 function prodListHTML(p) {
   const rows = shownRows(p);
   const li = rows.length
-    ? rows.map(r => `<li><b>${esc(r[0])}</b><span>${esc(r[1])}</span></li>`).join('')
+    ? rows.map(r => `<li><b>${keyHTML(r[0])}</b><span>${esc(r[1])}</span></li>`).join('')
     : `<li class="ph"><b>規格</b><span>填入規格，或貼官方網址自動抓取</span></li>`;
   return `<div class="prod c l${prodCls(p)}"${prodSty(p)}>${picsHTML(p)}<div class="pr">
     <div class="mh">${modelHTML(p)}
@@ -1947,7 +1967,7 @@ function prodBlockHTML(p) {
   const bul = (p.bullets || '').split('\n').map(s => s.trim()).filter(Boolean);
   const rows = p.specs.filter(r => (r[1] || '').trim());
   const table = rows.length
-    ? `<table><tr><th>項目</th><th>規格與特色</th></tr>${rows.map(r => `<tr><td class="k">${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`
+    ? `<table><tr><th>項目</th><th>規格與特色</th></tr>${rows.map(r => `<tr><td class="k">${keyHTML(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`
     : `<table><tr><th>項目</th><th>規格與特色</th></tr><tr><td class="k ph">項目</td><td class="ph">填入規格，或貼官方網址自動抓取</td></tr></table>`;
   return `<div class="prod${prodCls(p)}"${prodSty(p)}>${picsHTML(p)}<div class="pr">
     ${modelHTML(p)}
@@ -2479,6 +2499,7 @@ function renderEditor() {
     <div class="sws">${SPEC_SW.map(c => `<button class="sw${S.accent.toLowerCase() === c.toLowerCase() ? ' on' : ''}" style="background:${c}" data-act="ss" data-k="accent" data-v="${c}" aria-label="顏色 ${c}"></button>`).join('')}
       <label class="cpick" title="自訂顏色"><input type="color" data-path="specStyle.accent" value="${cleanColor(S.accent)}">自訂</label></div>
     <label class="f">${doc.specMode === 'full' ? '表頭樣式' : '上方線條樣式'}</label>${sseg('head', [['solid', '標準'], ['thick', '粗色條'], ['line', '細線'], ['grad', '漸層'], ['tab', '規格標籤'], ['none', '無']])}
+    <label class="f">合併項目的名稱怎麼分隔（例如「電池＋續航」）</label>${sseg('keySep', [['dot', '電池・續航'], ['bar', '電池｜續航'], ['sub', '電池 續航（小字）'], ['stack', '上下兩行'], ['slash', '電池／續航']])}
     <label class="f">外框</label>${sseg('frame', [['none', '無'], ['card', '圓角外框'], ['soft', '淡色底']])}
     <div class="two"><div><label class="f">項目欄底色</label>${sseg('keyBg', [['none', '無'], ['gray', '淺灰'], ['tint', '淡主色'], ['solid', '主色色塊']])}</div>
     <div><label class="f">線條</label>${sseg('border', [['grid', '格線'], ['lines', '橫線'], ['none', '無']])}</div></div>
