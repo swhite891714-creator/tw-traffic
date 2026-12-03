@@ -1269,12 +1269,23 @@ const CATS = [
     ['練習與錄音', '歌曲|樂曲|伴奏|節拍器|教練|教學|練習|錄音|播放|記憶卡|sd'],
     ['操作介面', '操作介面|操作|螢幕|顯示|旋鈕|推桿|按鍵'],
     ['連接介面', '連接介面|輸入|輸出|usb|midi|藍牙|bluetooth|耳機|aux|xlr|direct|連接|接頭'],
-    ['電源與尺寸', '電源|變壓器|' + S_SIZE]] }];
+    ['電源與尺寸', '電源|變壓器|' + S_SIZE]] },
+  { id: 'piano', name: '鋼琴／數位鋼琴／電子琴', secs: [
+    ['基本識別', S_BASE + '|琴款'],
+    ['琴鍵', '鍵盤|琴鍵|鍵數|重錘|配重|觸感|觸鍵|力度感應|力度|鍵|keyboard|hammer|touch|action'],   // 先鍵數，再手感、力度感應
+    ['音源與音色', '音源|取樣|音色數|音色|最大複音數|複音|發聲數|發音數|polyphony|voice|tone|sound'],
+    ['演奏功能', '雙音色|疊加|layer|分割|split|雙人|duo|twinova|伴奏風格|伴奏|風格|style|節拍器|移調|錄音|內建曲目|曲目|樂曲|歌曲|示範|教學|練習|lesson|demo'],
+    ['效果', '效果|殘響|合唱|共鳴|reverb|chorus|effect'],
+    ['喇叭音響', '喇叭|揚聲器|擴大機|功率|輸出功率|音響|speaker|amplifier'],
+    ['踏板', '踏板|延音|柔音|持續音|半踏板|pedal|damper|sustain|sostenuto'],
+    ['操作介面', '操作介面|螢幕|顯示|按鍵|旋鈕|操作|app'],
+    ['連接介面', '連接介面|輸入|輸出|usb|midi|藍牙|bluetooth|耳機|aux|line|連接|接頭'],
+    ['電源與尺寸', '電源|變壓器|琴架|譜架|配件|附件|' + S_SIZE]] }];
 // 每段的關鍵字照「段內先後」排列：例如連接介面先輸入再輸出、尺寸在重量前面
 CATS.forEach(c => { c.words = c.secs.map(([, w]) => w.split('|').map(x => new RegExp(x, 'i'))); c.logic = c.secs.map(x => x[0]).join(' → '); });
 const catById = id => CATS.find(c => c.id === id) || null;
 // 從型號、網址、「類型」那一列判斷分類；判斷不出來再看全部規格
-const CAT_DETECT = [['drum', /電子鼓|爵士鼓|套鼓|digital.?drum|electronic.?drum|e-?drum|drum.?kit|drum.?set/i], ['power', /電源供應|power ?supply|供電器|isolated power/i], ['wireless', /無線導線|無線系統|無線發射|發射器|接收器|wireless (system|guitar|bass)|transmitter|receiver/i],
+const CAT_DETECT = [['drum', /電子鼓|爵士鼓|套鼓|digital.?drum|electronic.?drum|e-?drum|drum.?kit|drum.?set/i], ['piano', /數位鋼琴|電鋼琴|鋼琴|電子琴|digital.?piano|stage.?piano|e-?piano|\bpiano\b|arranger|portable keyboard|graded hammer|weighted (keys|action)|88.?keys|88 ?鍵/i], ['power', /電源供應|power ?supply|供電器|isolated power/i], ['wireless', /無線導線|無線系統|無線發射|發射器|接收器|wireless (system|guitar|bass)|transmitter|receiver/i],
   ['cable', /導線|線材|cable|patch|跳線/i], ['multi', /綜合效果|多重效果|音箱模擬|模擬器|取樣處理器|multi|modeler|modeling|amp sim|前級(?!管)|preamp|處理器/i],
   ['cab', /音箱箱體|喇叭箱|箱體|cabinet|\bcab\b/i], ['amp', /音箱(?!模擬)|擴大機|combo|amp head|amplifier|\bamp\b|\bhead\b/i],
   ['pedal', /效果器|單顆|pedal|stomp|overdrive|distortion|fuzz|delay|reverb|chorus|compressor|破音|延遲|殘響|壓縮/i],
@@ -1290,6 +1301,8 @@ function detectCat(p) {
   const keys = (p.specs || []).map(r => r[0]).join(' ');
   // 有大鼓、小鼓、腳踏鈸、打擊板這類項目 → 電子鼓
   if (/大鼓|小鼓|腳踏鈸|打擊板|hi-?hat/i.test(keys)) return 'drum';
+  // 有琴鍵、重錘、延音踏板、雙人模式這類項目 → 鋼琴（要在音箱前面判斷：鋼琴也會寫喇叭單體）
+  if (/琴鍵|鍵數|重錘|延音踏板|柔音踏板|持續音踏板|雙人模式|hammer|sostenuto|twinova/i.test(keys)) return 'piano';
   // 有前級管、後級管、真空管、喇叭尺寸這類項目 → 是音箱（不是效果器）
   if (AMP_KEYS.test(keys)) return 'amp';
   if (GUITAR_KEYS.test(keys)) return ACOUSTIC_KEYS.test(keys) ? 'ag' : 'eg';
