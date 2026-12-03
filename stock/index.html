@@ -821,7 +821,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-11-30.4';
+const PAGE_VER='2026-12-03.1';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
@@ -1290,8 +1290,9 @@ function navRestore(){
 // 畫面每次重畫（搜尋、點品牌、篩選…）後都更新「首頁」鍵要不要出現
 {const r0=render;render=function(){const x=r0.apply(this,arguments);paintHome();return x}}
 function isHomeNow(){return view==='stock'&&!fBrand&&!fType&&!statusF&&!showAll&&!$('q').value.trim()}
-function paintHome(){const b=$('navBack');if(b)b.hidden=isHomeNow()}
-function paintBack(){const s=NAV[NAV.length-1];paintHome();const f=$('navFab');if(f){f.hidden=!s;f.setAttribute('aria-label',s?'返回 '+navLabel(s):'返回上一頁')}document.body.classList.toggle('hasback',!!s);}
+// 已經在首頁：不顯示「首頁」鍵，也不顯示左下角「上一頁」
+function paintHome(){const home=isHomeNow(),b=$('navBack');if(b)b.hidden=home;const f=$('navFab'),show=!!NAV.length&&!home;if(f)f.hidden=!show;document.body.classList.toggle('hasback',show)}
+function paintBack(){const s=NAV[NAV.length-1];paintHome();const f=$('navFab');if(f)f.setAttribute('aria-label',s?'返回 '+navLabel(s):'返回上一頁')}
 // 返回鍵：有寫進瀏覽器紀錄就走瀏覽器的上一頁（手機返回手勢也一樣），沒有就直接還原
 function navGoBack(){if(!NAV.length)return;if(navHist){try{history.back();return}catch(e){}}navRestore()}
 window.addEventListener('popstate',()=>{if(NAV.length)navRestore()});
