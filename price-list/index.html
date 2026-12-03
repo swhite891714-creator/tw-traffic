@@ -1259,12 +1259,22 @@ const CATS = [
   { id: 'wireless', name: '無線導線系統', secs: [
     ['基本識別', S_BASE], ['無線傳輸', '頻段|頻率|ghz|傳輸|距離|延遲|頻道|配對|無線'],
     ['音訊性能', '取樣率|位元|bit|頻率響應|響應|動態|訊噪比|snr|音質|失真'],
-    ['電源續航', '電池|續航|充電|使用時間'], ['設計與尺寸', '尺寸|重量|外型|設計|顏色|接頭|角度|' + S_SIZE]] }];
+    ['電源續航', '電池|續航|充電|使用時間'], ['設計與尺寸', '尺寸|重量|外型|設計|顏色|接頭|角度|' + S_SIZE]] },
+  { id: 'drum', name: '電子鼓／爵士鼓', secs: [
+    ['基本識別', S_BASE + '|套鼓'],
+    ['鼓（打擊板）', '打擊板|鼓組配置|鼓的配置|鼓皮|網狀|大鼓|小鼓|中鼓|通鼓|落地鼓|橡膠|鼓身|鼓框|kick|snare|tom|pad'],   // 整組的打擊板先，再大鼓→小鼓→中鼓
+    ['鈸', 'hi-?hat|腳踏鈸|crash|ride|china|splash|鈸類配置|鈸的配置|鈸片|鈸類|銅鈸|鈸'],
+    ['踏板與鼓架', 'hi-?hat 控制踏板|控制踏板|大鼓踏板|踏板|腳踏板|鼓架|支架|架子|鼓椅|pedal|rack|stand'],
+    ['音源機與音色', '音源機|音源|套鼓音色|音色|鼓組|發聲數|發音數|複音|取樣|效果|殘響|等化|壓縮'],
+    ['練習與錄音', '歌曲|樂曲|伴奏|節拍器|教練|教學|練習|錄音|播放|記憶卡|sd'],
+    ['操作介面', '操作介面|操作|螢幕|顯示|旋鈕|推桿|按鍵'],
+    ['連接介面', '連接介面|輸入|輸出|usb|midi|藍牙|bluetooth|耳機|aux|xlr|direct|連接|接頭'],
+    ['電源與尺寸', '電源|變壓器|' + S_SIZE]] }];
 // 每段的關鍵字照「段內先後」排列：例如連接介面先輸入再輸出、尺寸在重量前面
 CATS.forEach(c => { c.words = c.secs.map(([, w]) => w.split('|').map(x => new RegExp(x, 'i'))); c.logic = c.secs.map(x => x[0]).join(' → '); });
 const catById = id => CATS.find(c => c.id === id) || null;
 // 從型號、網址、「類型」那一列判斷分類；判斷不出來再看全部規格
-const CAT_DETECT = [['power', /電源供應|power ?supply|供電器|isolated power/i], ['wireless', /無線導線|無線系統|無線發射|發射器|接收器|wireless (system|guitar|bass)|transmitter|receiver/i],
+const CAT_DETECT = [['drum', /電子鼓|爵士鼓|套鼓|digital.?drum|electronic.?drum|e-?drum|drum.?kit|drum.?set/i], ['power', /電源供應|power ?supply|供電器|isolated power/i], ['wireless', /無線導線|無線系統|無線發射|發射器|接收器|wireless (system|guitar|bass)|transmitter|receiver/i],
   ['cable', /導線|線材|cable|patch|跳線/i], ['multi', /綜合效果|多重效果|音箱模擬|模擬器|取樣處理器|multi|modeler|modeling|amp sim|前級(?!管)|preamp|處理器/i],
   ['cab', /音箱箱體|喇叭箱|箱體|cabinet|\bcab\b/i], ['amp', /音箱(?!模擬)|擴大機|combo|amp head|amplifier|\bamp\b|\bhead\b/i],
   ['pedal', /效果器|單顆|pedal|stomp|overdrive|distortion|fuzz|delay|reverb|chorus|compressor|破音|延遲|殘響|壓縮/i],
@@ -1278,6 +1288,8 @@ function detectCat(p) {
   const strong = [p.model, p.url, typeRow && typeRow[1]].filter(Boolean).join(' ');
   for (const [id, re] of CAT_DETECT) if (re.test(strong)) return id;
   const keys = (p.specs || []).map(r => r[0]).join(' ');
+  // 有大鼓、小鼓、腳踏鈸、打擊板這類項目 → 電子鼓
+  if (/大鼓|小鼓|腳踏鈸|打擊板|hi-?hat/i.test(keys)) return 'drum';
   // 有前級管、後級管、真空管、喇叭尺寸這類項目 → 是音箱（不是效果器）
   if (AMP_KEYS.test(keys)) return 'amp';
   if (GUITAR_KEYS.test(keys)) return ACOUSTIC_KEYS.test(keys) ? 'ag' : 'eg';
@@ -1285,7 +1297,7 @@ function detectCat(p) {
   for (const [id, re] of CAT_DETECT) if (re.test(all)) return id;
   return '';
 }
-const catOf = p => (p && !isSolo(p) && (p.cat || detectCat(p))) || '';
+const catOf = p => (p && !isSolo(p) && ((!p.catManual && p.cat !== 'drum' && detectCat(p) === 'drum') ? 'drum' : (p.cat || detectCat(p)))) || '';
 // 照分類的段落順序排列規格；對不到段落的項目跟在前一列後面，空白列放最後
 // 一個項目名稱歸到分類的哪一段、段內第幾個關鍵字；對好幾段時選關鍵字最長（最明確）的那段
 function placeKey(key, c) {
