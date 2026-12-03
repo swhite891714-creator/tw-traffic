@@ -352,7 +352,9 @@ select.t{cursor:pointer}
 /* 大圖＋下方小圖（自訂）：大圖可以縮小置中，小圖每排幾張、形狀都能選 */
 .prod .pl.lay-mainx{display:flex;flex-direction:column;align-items:center;gap:var(--ig,6px)}
 .prod .pl.lay-mainx>.pic{width:var(--mw,100%)}
-.prod .pl.lay-mainx .mxs{display:grid;grid-template-columns:repeat(var(--mc,3),minmax(0,1fr));gap:var(--ig,6px);width:100%}
+.prod .pl.lay-mainx .mxs{display:flex;flex-direction:column;gap:var(--ig,6px);width:100%}
+.prod .pl.lay-mainx .mxr{display:flex;justify-content:center;gap:var(--ig,6px);width:100%}
+.prod .pl.lay-mainx .mxr .pic{width:var(--cw);flex:none}
 .prod .pl.lay-mainx .mxs .pic{aspect-ratio:var(--mar,var(--ar,4/3))}
 /* 編輯區：選大圖、勾小圖 */
 .mxbox{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-top:8px;background:var(--field)}
@@ -360,6 +362,9 @@ select.t{cursor:pointer}
 .mxt{width:54px;height:42px;border-radius:6px;border:2px solid var(--line);background:#fff center/contain no-repeat;position:relative;padding:0;cursor:pointer;font-size:14px;font-weight:900;color:#fff}
 .mxt.on{border-color:var(--red)}.mxt.off{opacity:.35}
 .mxt.on.pk::after{content:'✓';position:absolute;right:2px;bottom:0;color:var(--red);text-shadow:0 0 3px #fff}
+.mxi{display:flex;flex-direction:column;align-items:center;gap:2px}
+.mxa{display:flex;gap:2px}.mxa button{border:1px solid var(--line);background:#fff;border-radius:4px;font-size:11px;line-height:14px;padding:0 6px;color:var(--ink)}
+.mxa button:disabled{opacity:.3}
 .mxt.big.on::after{content:'大圖';position:absolute;left:0;right:0;bottom:0;background:var(--red);color:#fff;font-size:10px;line-height:14px}
 .prod .pl.lay-grid.n5 .pic:nth-child(5){grid-column:2/span 2}
 .prod .pl.lay-row.n5{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -1807,7 +1812,21 @@ const fitSpecOn = (p, n) => n >= 3 && layoutOf(p) === 'stack' && doc.imgCol !== 
 // 圖片的識別碼（換順序、刪圖後，大圖／小圖的選擇還對得上）
 const imKey = im => (im && (im.id || (im.data || '').slice(-48))) || '';
 // 「大圖＋下方小圖（自訂）」的設定：main 大圖、hide 不放的小圖、cols 每排幾張、shape 小圖形狀、bigW 大圖寬度（%）
-const mxOf = p => Object.assign({ main: imKey(p.imgs[0]), hide: [], cols: 'auto', shape: 'same', bigW: '100' }, p.mx || {});
+const mxOf = p => Object.assign({ main: imKey(p.imgs[0]), hide: [], cols: 'auto', shape: 'same', bigW: '100', order: [], rowsPat: '', sz: 'fit', sw: '22' }, p.mx || {});
+// 小圖的先後：照自己排的順序（order），沒排過的照原本圖片順序接在後面
+function mxSmallOrder(p, X) {
+  const ims = p.imgs.slice(0, MAX_IMGS), keys = ims.map(imKey).filter(k => k !== X.main);
+  const pos = k => { const j = (X.order || []).indexOf(k); return j < 0 ? 1e3 + keys.indexOf(k) : j; };
+  return keys.sort((a, b) => pos(a) - pos(b));
+}
+// 把小圖分成一排一排：自訂（例如「3,4」：第一排 3 張、第二排 4 張，之後照最後一個數字）或每排固定幾張
+function mxRows(list, X) {
+  const pat = String(X.rowsPat || '').split(/[,，、\s]+/).map(x => parseInt(x, 10)).filter(x => x > 0 && x <= 9);
+  const fixed = X.cols === 'auto' ? Math.min(4, Math.max(2, list.length)) : Math.max(1, Math.min(6, +X.cols || 3));
+  const rows = []; let i = 0, r = 0;
+  while (i < list.length) { const c = X.cols === 'c' && pat.length ? pat[Math.min(r, pat.length - 1)] : fixed; rows.push({ c, items: list.slice(i, i + c) }); i += c; r++; }
+  return rows;
+}
 function picsHTML(p) {
   const ims = p.imgs.slice(0, MAX_IMGS);
   if (!ims.length) return `<div class="pl n1"><div class="noimg">產品圖片</div></div>`;
@@ -1824,10 +1843,13 @@ function picsHTML(p) {
   // 大圖＋下方小圖（自訂）
   if (lay === 'mainx' && n > 1) {
     const X = mxOf(p), mi = Math.max(0, ims.findIndex(im => imKey(im) === X.main));
-    const sm = ims.map((im, k) => k).filter(k => k !== mi && !X.hide.includes(imKey(ims[k])));
-    const cols = X.cols === 'auto' ? Math.min(4, Math.max(2, sm.length)) : Math.max(1, Math.min(6, +X.cols || 3));
-    const mar = { square: '1/1', wide: '16/9', tall: '3/4' }[X.shape];
-    return `<div class="pl n${n} lay-mainx" style="--ig:${Math.max(0, g)}px;--mc:${cols};--mw:${Math.max(30, Math.min(100, +X.bigW || 100))}%${mar ? `;--mar:${mar}` : ''}">${one(ims[mi])}${sm.length ? `<div class="mxs">${sm.map(k => one(ims[k])).join('')}</div>` : ''}</div>`;
+    const byKey = Object.fromEntries(ims.map(im => [imKey(im), im]));
+    const sm = mxSmallOrder(p, Object.assign({}, X, { main: imKey(ims[mi]) })).filter(k => !X.hide.includes(k) && byKey[k]);
+    const mar = { square: '1/1', wide: '16/9', tall: '3/4' }[X.shape], gp = Math.max(0, g);
+    // 每一排：平均填滿（照這排的張數分寬度）或自訂大小（每張固定寬度、置中）
+    const cw = c => X.sz === 'c' ? `${Math.max(8, Math.min(100, +X.sw || 22))}%` : `calc((100% - ${(c - 1) * gp}px) / ${c})`;
+    const rowsH = mxRows(sm, X).map(r => `<div class="mxr" style="--cw:${cw(r.c)}">${r.items.map(k => one(byKey[k])).join('')}</div>`).join('');
+    return `<div class="pl n${n} lay-mainx" style="--ig:${gp}px;--mw:${Math.max(30, Math.min(100, +X.bigW || 100))}%${mar ? `;--mar:${mar}` : ''}">${one(ims[mi])}${sm.length ? `<div class="mxs">${rowsH}</div>` : ''}</div>`;
   }
   // 大圖＋右側小圖：右邊小圖包在一欄裡，高度跟主圖一樣
   if (lay === 'side' && n > 1) return `<div class="pl n${n} lay-side" style="--ig:${Math.max(0, g)}px;--ign:0px">${one(ims[0])}<div class="side">${ims.slice(1).map(one).join('')}</div></div>`;
@@ -2834,9 +2856,15 @@ function renderEditor() {
         const segX = (k, opts) => `<div class="segs">${opts.map(([v, t]) => `<button class="${String(X[k]) === v ? 'on' : ''}" data-act="mxSet" data-i="${i}" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
         return `<div class="mxbox"><label class="f" style="margin-top:0">大圖（點一張當大圖）</label>
           <div class="mxrow">${ims.map((im, k) => `<button class="mxt big${k === mi ? ' on' : ''}" data-act="mxMain" data-i="${i}" data-k="${k}" style='${css(shown(im))}' aria-label="第 ${k + 1} 張當大圖"></button>`).join('')}</div>
-          <label class="f">下方小圖（點一下切換放／不放）</label>
-          <div class="mxrow">${ims.map((im, k) => k === mi ? '' : `<button class="mxt pk ${X.hide.includes(imKey(im)) ? 'off' : 'on'}" data-act="mxPick" data-i="${i}" data-k="${k}" style='${css(shown(im))}' aria-label="第 ${k + 1} 張放不放"></button>`).join('')}</div>
-          <label class="f">小圖每排幾張</label>${segX('cols', [['auto', '自動'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']])}
+          <label class="f">下方小圖（點圖切換放／不放，‹ › 調先後順序）</label>
+          ${(() => { const ord = mxSmallOrder(p, Object.assign({}, X, { main: imKey(ims[mi]) })), idx = Object.fromEntries(ims.map((im, k) => [imKey(im), k]));
+            return `<div class="mxrow">${ord.map((key, o) => { const k = idx[key], im = ims[k]; return `<div class="mxi"><button class="mxt pk ${X.hide.includes(key) ? 'off' : 'on'}" data-act="mxPick" data-i="${i}" data-k="${k}" style='${css(shown(im))}' aria-label="第 ${k + 1} 張放不放"></button>
+              <span class="mxa"><button data-act="mxMove" data-i="${i}" data-k="${k}" data-d="-1" ${o === 0 ? 'disabled' : ''} aria-label="往前">‹</button><button data-act="mxMove" data-i="${i}" data-k="${k}" data-d="1" ${o === ord.length - 1 ? 'disabled' : ''} aria-label="往後">›</button></span></div>`; }).join('')}</div>`; })()}
+          <label class="f">小圖每排幾張</label>${segX('cols', [['auto', '自動'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['c', '每排自訂']])}
+          ${X.cols === 'c' ? `${field('每一排放幾張（用逗號分開，例：3,4 ＝ 第一排 3 張、第二排 4 張）', `pages.${i}.mx.rowsPat`, X.rowsPat || '', { ph: '例：2,3 或 3,3,2' })}` : ''}
+          <label class="f">小圖大小</label>${segX('sz', [['fit', '平均填滿整排'], ['c', '自訂大小']])}
+          ${X.sz === 'c' ? `<div class="rng"><input type="range" min="8" max="100" step="1" data-path="pages.${i}.mx.sw" data-rvk="mxs${i}" value="${esc(X.sw)}" aria-label="小圖大小"><span data-rv="mxs${i}" style="width:56px">${esc(X.sw)}%</span></div>
+          <p class="hint" style="margin:2px 0 0">每張小圖佔圖片欄寬度的百分比；一排放不下時照「每排幾張」換排，置中排列。</p>` : ''}
           <label class="f">小圖形狀</label>${segX('shape', [['same', '跟大圖一樣'], ['square', '正方形'], ['wide', '寬（16:9）'], ['tall', '直（3:4）']])}
           <label class="f">大圖寬度</label><div class="rng"><input type="range" min="30" max="100" step="1" data-path="pages.${i}.mx.bigW" data-rvk="mxw${i}" value="${esc(X.bigW)}" aria-label="大圖寬度"><span data-rv="mxw${i}" style="width:56px">${esc(X.bigW)}%</span></div>
           <p class="hint" style="margin:4px 0 0">小圖越多，每排放多一點或把大圖縮小，規格旁的空間就不會被圖片撐太長。</p></div>`;
@@ -3600,6 +3628,12 @@ $('#ed').addEventListener('click', e => {
     // 大圖＋下方小圖（自訂）
     case 'mxMain': { const q = P[i]; q.mx = Object.assign(mxOf(q), { main: imKey(q.imgs[+b.dataset.k]) }); q.mx.hide = q.mx.hide.filter(x => x !== q.mx.main); break; }
     case 'mxPick': { const q = P[i], key = imKey(q.imgs[+b.dataset.k]); q.mx = mxOf(q); q.mx.hide = q.mx.hide.includes(key) ? q.mx.hide.filter(x => x !== key) : [...q.mx.hide, key]; break; }
+    case 'mxMove': {   // 小圖往前／往後移一格
+      const q = P[i], X = q.mx = mxOf(q), key = imKey(q.imgs[+b.dataset.k]);
+      const ord = mxSmallOrder(q, X), j = ord.indexOf(key), t = j + (+b.dataset.d);
+      if (j < 0 || t < 0 || t >= ord.length) return;
+      [ord[j], ord[t]] = [ord[t], ord[j]]; X.order = ord; break;
+    }
     case 'mxSet': { const q = P[i]; q.mx = Object.assign(mxOf(q), { [b.dataset.k]: b.dataset.v }); break; }
     case 'pimgSize': P[i].imgSize = b.dataset.v; if (b.dataset.v === 'w' && !P[i].imgWPct) P[i].imgWPct = String(Math.min(75, Math.round(parseFloat(colWidth()) || 30) + 12)); break;
     case 'imgLeft': swap(P[i].imgs, j, j - 1); break;
