@@ -350,11 +350,13 @@ select.t{cursor:pointer}
 .prod .pl.lay-grid.n7 .pic:nth-child(7),.prod .pl.lay-grid.n9 .pic:nth-child(9){grid-column:2/span 2}
 .prod .pl.lay-grid3.n7 .pic:nth-child(7){grid-column:3/span 2}.prod .pl.lay-grid3.n8 .pic:nth-child(n+7){grid-column:span 3}
 /* 大圖＋下方小圖（自訂）：大圖可以縮小置中，小圖每排幾張、形狀都能選 */
-.prod .pl.lay-mainx{display:flex;flex-direction:column;align-items:center;gap:var(--ig,6px)}
+.prod .pl.lay-mainx{display:flex;flex-direction:column;align-items:center;gap:0}
 .prod .pl.lay-mainx>.pic{width:var(--mw,100%)}
-.prod .pl.lay-mainx .mxs{display:flex;flex-direction:column;gap:var(--ig,6px);width:100%}
-.prod .pl.lay-mainx .mxr{display:flex;justify-content:center;gap:var(--ig,6px);width:100%}
-.prod .pl.lay-mainx .mxr .pic{width:var(--cw);flex:none}
+.prod .pl.lay-mainx .mxs{display:flex;flex-direction:column;width:100%;margin-top:var(--bgp,6px)}
+.prod .pl.lay-mainx .mxr{display:flex;justify-content:center;width:100%}
+.prod .pl.lay-mainx .mxr+.mxr{margin-top:var(--sgx,6px)}
+.prod .pl.lay-mainx .mxr .pic{width:var(--cw);flex:none;margin-top:0}
+.prod .pl.lay-mainx .mxr .pic+.pic{margin-left:var(--sgx,6px)}
 .prod .pl.lay-mainx .mxs .pic{aspect-ratio:var(--mar,var(--ar,4/3))}
 /* 編輯區：選大圖、勾小圖 */
 .mxbox{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-top:8px;background:var(--field)}
@@ -1812,7 +1814,7 @@ const fitSpecOn = (p, n) => n >= 3 && layoutOf(p) === 'stack' && doc.imgCol !== 
 // 圖片的識別碼（換順序、刪圖後，大圖／小圖的選擇還對得上）
 const imKey = im => (im && (im.id || (im.data || '').slice(-48))) || '';
 // 「大圖＋下方小圖（自訂）」的設定：main 大圖、hide 不放的小圖、cols 每排幾張、shape 小圖形狀、bigW 大圖寬度（%）
-const mxOf = p => Object.assign({ main: imKey(p.imgs[0]), hide: [], cols: 'auto', shape: 'same', bigW: '100', order: [], rowsPat: '', sz: 'fit', sw: '22' }, p.mx || {});
+const mxOf = p => Object.assign({ main: imKey(p.imgs[0]), hide: [], cols: 'auto', shape: 'same', bigW: '100', order: [], rowsPat: '', sz: 'fit', sw: '22', sgOn: '', sg: '6', bgOn: '', bg: '6' }, p.mx || {});
 // 小圖的先後：照自己排的順序（order），沒排過的照原本圖片順序接在後面
 function mxSmallOrder(p, X) {
   const ims = p.imgs.slice(0, MAX_IMGS), keys = ims.map(imKey).filter(k => k !== X.main);
@@ -1845,11 +1847,14 @@ function picsHTML(p) {
     const X = mxOf(p), mi = Math.max(0, ims.findIndex(im => imKey(im) === X.main));
     const byKey = Object.fromEntries(ims.map(im => [imKey(im), im]));
     const sm = mxSmallOrder(p, Object.assign({}, X, { main: imKey(ims[mi]) })).filter(k => !X.hide.includes(k) && byKey[k]);
-    const mar = { square: '1/1', wide: '16/9', tall: '3/4' }[X.shape], gp = Math.max(0, g);
+    const mar = { square: '1/1', wide: '16/9', tall: '3/4' }[X.shape];
+    // 小圖之間的距離、大圖和小圖的距離：自訂的話用自己的數字（可以負數），沒自訂就跟這個產品的圖片間距
+    const gp = X.sgOn ? Math.max(-60, Math.min(150, +X.sg || 0)) : Math.max(0, g);
+    const bgp = X.bgOn ? Math.max(-80, Math.min(150, +X.bg || 0)) : Math.max(0, g);
     // 每一排：平均填滿（照這排的張數分寬度）或自訂大小（每張固定寬度、置中）
     const cw = c => X.sz === 'c' ? `${Math.max(8, Math.min(100, +X.sw || 22))}%` : `calc((100% - ${(c - 1) * gp}px) / ${c})`;
     const rowsH = mxRows(sm, X).map(r => `<div class="mxr" style="--cw:${cw(r.c)}">${r.items.map(k => one(byKey[k])).join('')}</div>`).join('');
-    return `<div class="pl n${n} lay-mainx" style="--ig:${gp}px;--mw:${Math.max(30, Math.min(100, +X.bigW || 100))}%${mar ? `;--mar:${mar}` : ''}">${one(ims[mi])}${sm.length ? `<div class="mxs">${rowsH}</div>` : ''}</div>`;
+    return `<div class="pl n${n} lay-mainx" style="--sgx:${gp}px;--bgp:${bgp}px;--mw:${Math.max(30, Math.min(100, +X.bigW || 100))}%${mar ? `;--mar:${mar}` : ''}">${one(ims[mi])}${sm.length ? `<div class="mxs">${rowsH}</div>` : ''}</div>`;
   }
   // 大圖＋右側小圖：右邊小圖包在一欄裡，高度跟主圖一樣
   if (lay === 'side' && n > 1) return `<div class="pl n${n} lay-side" style="--ig:${Math.max(0, g)}px;--ign:0px">${one(ims[0])}<div class="side">${ims.slice(1).map(one).join('')}</div></div>`;
@@ -2865,6 +2870,11 @@ function renderEditor() {
           <label class="f">小圖大小</label>${segX('sz', [['fit', '平均填滿整排'], ['c', '自訂大小']])}
           ${X.sz === 'c' ? `<div class="rng"><input type="range" min="8" max="100" step="1" data-path="pages.${i}.mx.sw" data-rvk="mxs${i}" value="${esc(X.sw)}" aria-label="小圖大小"><span data-rv="mxs${i}" style="width:56px">${esc(X.sw)}%</span></div>
           <p class="hint" style="margin:2px 0 0">每張小圖佔圖片欄寬度的百分比；一排放不下時照「每排幾張」換排，置中排列。</p>` : ''}
+          <label class="f">小圖之間的間距</label>${segX('sgOn', [['', '跟這個產品的圖片間距'], ['1', '自訂']])}
+          ${X.sgOn ? `<div class="rng"><input type="range" min="-60" max="150" step="1" data-path="pages.${i}.mx.sg" data-rvk="mxg${i}" value="${esc(X.sg)}" aria-label="小圖之間的間距"><span data-rv="mxg${i}" data-unit="px" style="width:56px">${esc(X.sg)}px</span></div>` : ''}
+          <label class="f">大圖和小圖的距離</label>${segX('bgOn', [['', '跟這個產品的圖片間距'], ['1', '自訂']])}
+          ${X.bgOn ? `<div class="rng"><input type="range" min="-80" max="150" step="1" data-path="pages.${i}.mx.bg" data-rvk="mxb${i}" value="${esc(X.bg)}" aria-label="大圖和小圖的距離"><span data-rv="mxb${i}" data-unit="px" style="width:56px">${esc(X.bg)}px</span></div>` : ''}
+          ${X.sgOn || X.bgOn ? '<p class="hint" style="margin:2px 0 0">負數會讓圖片靠得更近（可以疊在一起），適合圖片本身留白很多的時候。</p>' : ''}
           <label class="f">小圖形狀</label>${segX('shape', [['same', '跟大圖一樣'], ['square', '正方形'], ['wide', '寬（16:9）'], ['tall', '直（3:4）']])}
           <label class="f">大圖寬度</label><div class="rng"><input type="range" min="30" max="100" step="1" data-path="pages.${i}.mx.bigW" data-rvk="mxw${i}" value="${esc(X.bigW)}" aria-label="大圖寬度"><span data-rv="mxw${i}" style="width:56px">${esc(X.bigW)}%</span></div>
           <p class="hint" style="margin:4px 0 0">小圖越多，每排放多一點或把大圖縮小，規格旁的空間就不會被圖片撐太長。</p></div>`;
