@@ -1344,6 +1344,19 @@ const isColorRow = r => String(r[0] || '').split(/[／/、,，&＋+]/).some(x =>
 const NOTE_RE = /^(備註|附註|註記|註|注意事項|注意|特別說明|其他說明|remarks?|notes?)$/i;
 const isNoteKey = k => NOTE_RE.test(String(k || '').trim());
 const isNoteRow = r => String(r[0] || '').split(/[／/、,，&＋+]/).some(x => isNoteKey(x.trim()));
+// ===== 固定規則：「類型」是產品的分類，一律自己單獨一列，不跟任何項目合併（所有分類的規格表都一樣） =====
+const TYPE_RE = /^(產品)?(類型|種類|類別|型式|型態)$/;
+const isTypeKey = k => TYPE_RE.test(String(k || '').trim());
+const keyParts = k => String(k || '').split(/[／/、,，&＋+]/).map(x => x.trim()).filter(Boolean);
+// 印出的列有沒有違反「類型單獨一列」：類型被併進別的列、或類型的內容多塞了別的東西
+function typeBad(specs, rows) {
+  const src = rows.find(r => isTypeKey(r[0]) && (r[1] || '').trim()); if (!src || !Array.isArray(specs)) return false;
+  if (specs.some(r => !isTypeKey(r[0]) && keyParts(r[0]).some(isTypeKey))) return true;   // 例如「類型／效果」
+  const out = specs.find(r => isTypeKey(r[0])); if (!out) return true;
+  const a = String(out[1] || '').trim(), b = String(src[1] || '').trim();
+  if (/[；;]/.test(a) && !/[；;]/.test(b)) return true;   // 類型後面又加了別的內容
+  return a.length > b.length + 2;
+}
 // 把顏色列、備註列移到最後（順序：其他 → 顏色 → 備註），其他列的先後不變；空白列仍放在最後面
 function colorLast(rows) {
   const blank = r => !String(r[0] || '').trim() && !String(r[1] || '').trim();
@@ -1497,21 +1510,24 @@ function autoMerge(rows, n, cid) {
   if (rows.length <= n) return rows;
   // 有分類：只把同一段的項目併在一起（例如電池＋續航），不跨段；沒分類才用「意思相近」分組
   const C = catById(cid);
-  const it = colorLast(rows).map(r => ({ k: [r[0]], v: [r[1]], c: isNoteKey(r[0]) ? 'note' : isColorKey(r[0]) ? 'color' : C ? (placeKey(r[0], C) || { x: '' }).x : clusterOf(r[0]) }));
+  const it = colorLast(rows).map(r => ({ k: [r[0]], v: [r[1]], c: isNoteKey(r[0]) ? 'note' : isColorKey(r[0]) ? 'color' : isTypeKey(r[0]) ? 'type1' : C ? (placeKey(r[0], C) || { x: '' }).x : clusterOf(r[0]) }));
   const len = x => x.v.join('').length;
   while (it.length > n) {
     let best = null;
     for (let a = 0; a < it.length; a++) for (let b = a + 1; b < it.length; b++) {
-      if (it[a].c === '' || it[a].c === undefined || it[a].c !== it[b].c) continue;
+      if (it[a].c === '' || it[a].c === undefined || it[a].c === 'type1' || it[a].c !== it[b].c) continue;
       const sc = 1000 - (b - a) * 20 - (len(it[a]) + len(it[b])) / 10;   // 同一類：越近、字越少越先併
       if (!best || sc > best.sc) best = { a, b, sc };
     }
     if (!best) for (let a = 0; a + 1 < it.length; a++) {
-      if (['color', 'note'].includes(it[a].c) || ['color', 'note'].includes(it[a + 1].c)) continue;   // 顏色、備註固定單獨一列放最後，不拿來合併
+      if (['color', 'note', 'type1'].includes(it[a].c) || ['color', 'note', 'type1'].includes(it[a + 1].c)) continue;   // 類型、顏色、備註固定單獨一列，不拿來合併
       const sc = -(len(it[a]) + len(it[a + 1]));                           // 沒有同類的：併相鄰、字最少的兩列
       if (!best || sc > best.sc) best = { a, b: a + 1, sc };
     }
-    if (!best) best = { a: 0, b: 1 };   // 只剩顏色、備註可併（列數設得非常少）：只好併相鄰的
+    if (!best) {   // 只剩類型、顏色、備註可併（列數設得非常少）：類型照樣不併，併其他相鄰的
+      for (let a = 0; a + 1 < it.length && !best; a++) if (it[a].c !== 'type1' && it[a + 1].c !== 'type1') best = { a, b: a + 1 };
+      if (!best) break;
+    }
     const A = it[best.a], B = it.splice(best.b, 1)[0];
     A.k.push(...B.k); A.v.push(...B.v);
   }
@@ -1537,10 +1553,14 @@ function alignTo(rows, T) {
 // 還沒用 Claude 整理時：照參考產品的分組自動合併（對到同一格的項目併成一列），超過列數才再平均合併
 function groupByTemplate(rows, T, n) {
   const groups = []; let last = null;
+  // 類型一律單獨一列：類型自己一組；其他項目就算最像參考的「類型」那列，也不跟類型併（自己一組放在類型後面）
+  const tSlot = T.findIndex(x => keyParts(x[0]).some(isTypeKey));
   rows.forEach(r => {
-    const s = bestSlot(r, T, 29);
-    const g = s >= 0 ? groups.find(x => x.s === s) : null;
-    if (g) g.rows.push(r); else { last = { s: s >= 0 ? s : 1e6 + groups.length, rows: [r] }; groups.push(last); }
+    let s = bestSlot(r, T, 29);
+    if (isTypeKey(r[0])) s = tSlot >= 0 ? tSlot : -0.5;
+    else if (s >= 0 && s === tSlot) s = tSlot + 0.5;
+    const g = s >= 0 || s === -0.5 ? groups.find(x => x.s === s) : null;
+    if (g) g.rows.push(r); else { last = { s: s >= 0 || s === -0.5 ? s : 1e6 + groups.length, rows: [r] }; groups.push(last); }
   });
   groups.sort((a, b) => a.s - b.s);
   const merged = groups.map(g => g.rows.length === 1 ? g.rows[0] : [g.rows.map(r => r[0]).join('／'), g.rows.map(r => r[1]).join('；')]);
@@ -1595,6 +1615,8 @@ function fitInfoOwn(p) {
   if (fitValid(f, rows) && Array.isArray(f.specs) && f.specs.length) {
     // Claude 的結果有跨段的列（例如「電池／重量」）→ 先不用，改用照段落自動合併，保證印出來一定照你的邏輯
     if (cid && fitCrosses(f.specs, cid, rows, n)) return { rows: ord(autoMerge(rows, n, cid)), state: 'auto', n, waiting: true };
+    // 類型被併進別的列 → 不用這個結果，改用自動合併（類型固定單獨一列）
+    if (typeBad(f.specs, rows)) return { rows: ord(autoMerge(rows, n, cid)), state: 'auto', n };
     return { rows: ord(f.specs), state: 'ai', n };
   }
   return rows.length > n ? { rows: ord(autoMerge(rows, n, cid)), state: 'auto', n } : { rows, state: 'few', n };
