@@ -1506,8 +1506,21 @@ const SPEC_CLUSTERS = { type: 'type', ai: 'type', fx: 'tone', preset: 'tone', am
   drum: 'rhythm', looper: 'rhythm', bt: 'conn', usb: 'conn', io: 'conn', app: 'conn', wireless: 'conn', battery: 'pwr', supply: 'pwr',
   size: 'body', weight: 'body', color: 'body', acc: 'body', screen: 'ctl', pedal: 'ctl' };
 const clusterOf = k => { for (const [g, re] of SPEC_GROUPS) if (re.test(k || '')) return SPEC_CLUSTERS[g] || g; return ''; };
+// 列數很少時（類型、顏色、備註各佔一列後，其他規格剩不到 2 列）：顏色和備註併成一列「顏色／備註」，多空一列給其他規格
+const cnKey = k => { const ps = keyParts(k); return ps.length === 2 && ps.some(isColorKey) && ps.some(isNoteKey); };
+function needColorNote(rows, n) {
+  const col = rows.some(r => isColorKey(r[0])), note = rows.some(r => isNoteKey(r[0]));
+  if (!col || !note) return false;
+  const fixed = 2 + (rows.some(r => isTypeKey(r[0])) ? 1 : 0);
+  return rows.length - fixed >= 2 && n - fixed < 2;
+}
+function mergeColorNote(rows) {
+  const c = rows.find(r => isColorKey(r[0])), m = rows.find(r => isNoteKey(r[0]));
+  return [...rows.filter(r => r !== c && r !== m), [c[0] + '／' + m[0], c[1] + '；' + m[1]]];
+}
 function autoMerge(rows, n, cid) {
   if (rows.length <= n) return rows;
+  if (needColorNote(rows, n)) rows = mergeColorNote(rows);
   // 有分類：只把同一段的項目併在一起（例如電池＋續航），不跨段；沒分類才用「意思相近」分組
   const C = catById(cid);
   const it = colorLast(rows).map(r => ({ k: [r[0]], v: [r[1]], c: isNoteKey(r[0]) ? 'note' : isColorKey(r[0]) ? 'color' : isTypeKey(r[0]) ? 'type1' : C ? (placeKey(r[0], C) || { x: '' }).x : clusterOf(r[0]) }));
