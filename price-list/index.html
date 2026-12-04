@@ -364,6 +364,8 @@ select.t{cursor:pointer}
 .mxbox{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-top:8px;background:var(--field)}
 .mxrow{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
 .mxt{width:54px;height:42px;border-radius:6px;border:2px solid var(--line);background:#fff center/contain no-repeat;position:relative;padding:0;cursor:pointer;font-size:14px;font-weight:900;color:#fff}
+.tag.hidtag{background:#FEF3C7;color:#92400E;border-color:#F59E0B}
+.nav a.hid{opacity:.5}.nav a.hid .nn{text-decoration:line-through}
 .mxt.on{border-color:var(--red)}.mxt.off{opacity:.35}
 .mxt.on.pk::after{content:'✓';position:absolute;right:2px;bottom:0;color:var(--red);text-shadow:0 0 3px #fff}
 .mxi{display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -2164,11 +2166,19 @@ function paginate() {
     cur.items.forEach(i => { doc.pages[i]._over = !!cur.over; });
     sheets.push(cur); cur = null;
   };
+  let pendNew = false;   // 隱藏的產品設了「另起新頁」：交給下一個沒隱藏的產品
   doc.pages.forEach((p, i) => {
+    if (p.hidden) {
+      // 隱藏的產品不排版；但它帶的系列標題、換頁設定照樣有效，後面的產品才不會跑到錯的標題下
+      if ((p.section || '').trim()) { close(); title = p.section.trim(); }
+      else if (p.newPage) pendNew = true;
+      return;
+    }
     // 這個項目設定了新的系列標題：從這裡換頁、換標題
     if ((p.section || '').trim()) { close(); title = p.section.trim(); }
     // 手動指定「從這個產品開始新的一頁」
-    else if (p.newPage) close();
+    else if (p.newPage || pendNew) close();
+    pendNew = false;
     if (isSolo(p)) {
       close();
       const sh = { kind: 'list', idx: i, title, first: isFirst(title), no: sheets.length + 1 };
@@ -2216,7 +2226,8 @@ function renderPreview() {
   // 預覽縮放（記在這台裝置）
   const z = pvZoom();
   const bar = document.createElement('div'); bar.className = 'pvbar';
-  bar.innerHTML = `<span>共 ${sheets.length} 頁・點產品可以跳去編輯</span>` + [['fit', '適合寬度'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%']].map(([v, t]) => `<button data-z="${v}" class="${z === v ? 'on' : ''}">${t}</button>`).join('');
+  const hidN = doc.pages.filter(p => p.hidden).length;
+  bar.innerHTML = `<span>共 ${sheets.length} 頁・點產品可以跳去編輯${hidN ? `・<b style="color:#B45309">🙈 已隱藏 ${hidN} 個（不會輸出）</b>` : ''}</span>` + [['fit', '適合寬度'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%']].map(([v, t]) => `<button data-z="${v}" class="${z === v ? 'on' : ''}">${t}</button>`).join('');
   pv.appendChild(bar);
   if (tplTry) {
     const tb = document.createElement('div'); tb.className = 'pvtry';
@@ -2820,9 +2831,10 @@ function renderEditor() {
   const pages = doc.pages.map((p, i) => {
     const pn = pageOf(i);
     const selBox = `<span data-pid="${esc(p.id)}" hidden></span>`;
-    const pageTag = pn ? `<span class="tag">第 ${pn} 頁</span>` : '';
+    const pageTag = p.hidden ? `<span class="tag hidtag">🙈 隱藏中・不會輸出</span>` : (pn ? `<span class="tag">第 ${pn} 頁</span>` : '');
     const breakBtn = isSolo(p) ? '' : `<button class="btn sm${p.newPage ? ' main' : ''}" data-act="newPage" data-i="${i}" title="從這個產品開始新的一頁">${p.newPage ? '✓ 新頁開頭' : '⤓ 另起新頁'}</button>`;
-    const tools = `<span class="tools">${breakBtn}
+    const hideBtn = `<button class="btn sm${p.hidden ? ' main' : ''}" data-act="hidePage" data-i="${i}" title="還沒確定的產品先隱藏：資料都留著，預覽、PDF、匯出圖片都不會出現">${p.hidden ? '🙈 取消隱藏' : '👁 隱藏'}</button>`;
+    const tools = `<span class="tools">${hideBtn}${breakBtn}
       <button class="btn sm" data-act="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="上移">↑</button>
       <button class="btn sm" data-act="down" data-i="${i}" ${i === doc.pages.length - 1 ? 'disabled' : ''} aria-label="下移">↓</button>
       <button class="btn sm" data-act="dupPage" data-i="${i}">複製</button>
@@ -2980,7 +2992,7 @@ function renderEditor() {
     <td><input class="t" data-path="pages.${i}.model" value="${esc(p.model)}" placeholder="型號"></td>
     <td><input class="t" data-path="pages.${i}.p1" value="${esc(p.p1)}" placeholder="未定" inputmode="decimal"></td>
     <td><input class="t" data-path="pages.${i}.p2" value="${esc(p.p2)}" placeholder="未定" inputmode="decimal"></td>
-    <td class="pn">${pageOf(i) ? 'P' + pageOf(i) : ''}</td></tr>`;
+    <td class="pn">${p.hidden ? '<span title="隱藏中，不會輸出">🙈</span>' : (pageOf(i) ? 'P' + pageOf(i) : '')}</td></tr>`;
   const lrows = (p, i) => p.rows.map((r, j) => (r.name || r.p1 || r.p2) ? `<tr class="lrowp"><td></td><td><span class="cth" style='${r.img ? css(src(r.img)) : ''}'></span></td>
     <td><input class="t" data-path="pages.${i}.rows.${j}.name" value="${esc(r.name)}" placeholder="品名"></td>
     <td><input class="t" data-path="pages.${i}.rows.${j}.p1" value="${esc(r.p1)}" placeholder="未定"></td>
@@ -3104,7 +3116,7 @@ function renderNav() {
     <h5>產品（${doc.pages.length}）</h5>${prods.map(({ p, i }) => {
       const th = p.type === "list" ? '' : p.type === 'free' ? css(freeThumb(p)) : (p.imgs[0] ? css(shown(p.imgs[0])) : '');
       const nm = isSolo(p) ? soloName(p) : (p.model || '產品 ' + prodNo(i));
-      return `<a data-go="p:${esc(p.id)}" data-ni="${i}" class="${curId === 'p:' + p.id ? 'on' : ''}"><span class="ngrip" title="按住拖曳，調整產品順序" aria-hidden="true">⋮⋮</span><span class="nth" style='${th}'></span><span class="nn">${esc(nm)}</span><span class="np">${pageOf(i) ? 'P' + pageOf(i) : ''}</span></a>`;
+      return `<a data-go="p:${esc(p.id)}" data-ni="${i}" class="${curId === 'p:' + p.id ? 'on' : ''}${p.hidden ? ' hid' : ''}"${p.hidden ? ' title="隱藏中，不會輸出"' : ''}><span class="ngrip" title="按住拖曳，調整產品順序" aria-hidden="true">⋮⋮</span><span class="nth" style='${th}'></span><span class="nn">${esc(nm)}</span><span class="np">${p.hidden ? '🙈' : (pageOf(i) ? 'P' + pageOf(i) : '')}</span></a>`;
     }).join('') || '<p class="nhint">找不到符合的產品</p>'}
     <div class="navadd"><button class="btn sm main" data-navadd="addSingle">＋ 新增產品</button><button class="btn sm" data-navadd="addList">＋ 清單頁</button><button class="btn sm" data-navadd="addFree">＋ 空白頁</button></div>
     <p class="nhint">小技巧：按住產品往上或往下拖，可以調整順序。點右邊預覽裡的產品，也會跳到它的編輯區。</p>`;
@@ -3575,6 +3587,10 @@ $('#ed').addEventListener('click', e => {
     }
     case 'resetBreaks': P.forEach(p => { p.newPage = false; }); toast('已清除手動換頁，全部重新自動排'); break;
     case 'secAll': { const v = b.dataset.v === '1'; secState = { all: v, k: {} }; try { localStorage.setItem(SECK, JSON.stringify(secState)); } catch (e) {} decorateSecs(); return; }
+    case 'hidePage':
+      if (P[i].hidden) { delete P[i].hidden; toast('已取消隱藏，這個產品會出現在預覽和輸出裡'); }
+      else { P[i].hidden = true; toast('已隱藏：資料都留著，預覽、PDF、匯出圖片都不會出現'); }
+      break;
     case 'up': swap(P, i, i - 1); break;
     case 'down': swap(P, i, i + 1); break;
     case 'dupPage': { const c = JSON.parse(JSON.stringify(P[i])); c.id = uid(); P.splice(i + 1, 0, c); break; }
