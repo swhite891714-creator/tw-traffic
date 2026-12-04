@@ -1859,7 +1859,7 @@ const LAYOUTS = ['grid', 'grid3', 'stack', 'row', 'main', 'side', 'mainx'];
 const LAY_NAMES = [['grid', '平均排列（兩欄）'], ['grid3', '三欄平均'], ['stack', '上下直排'], ['row', '一排並列'], ['main', '主圖＋下方小圖'], ['side', '大圖＋右側小圖'], ['mainx', '大圖＋下方小圖（自訂）']];
 const layoutOf = p => LAYOUTS.includes(p.imgLayout) ? p.imgLayout : (LAYOUTS.includes(doc.imgLayout) ? doc.imgLayout : 'grid');
 // 圖片間距：自動＝3 張以上靠近一點（3px），1～2 張 6px；也可以自己設 0～16px
-const imgGapPx = n => doc.imgGap === 'c' ? Math.max(-120, Math.min(60, +doc.imgGapC || 0))   // 自訂：滑桿 -120～60px，負數＝互相重疊
+const imgGapPx = n => doc.imgGap === 'c' ? Math.max(-120, Math.min(200, +doc.imgGapC || 0))   // 自訂：滑桿 -120～200px，負數＝互相重疊
   : doc.imgGap && doc.imgGap !== 'auto' ? Math.max(0, Math.min(16, +doc.imgGap || 0)) : (n >= 3 ? 3 : 6);
 // 上下直排 3 張以上：圖片縮到跟右邊規格差不多高，產品不會被撐高、下面的產品不會被擠到下一頁
 const fitSpecOn = (p, n) => n >= 3 && layoutOf(p) === 'stack' && doc.imgCol !== 'top' && p.imgSize !== 'top' && (doc.imgFitSpec || 'on') === 'on';
@@ -1889,11 +1889,11 @@ function picsHTML(p) {
   const iar = im => { if (!orig) return ''; const a = normAr.get(normKey(src(im), 'orig')); return a ? `;--iar:${Math.max(0.75, a).toFixed(4)}` : ''; };
   const n = ims.length, fit = fitSpecOn(p, n);
   // 這個產品自己設定的間距優先，沒設就跟整份
-  const g = p.imgGap === 'c' ? Math.max(-120, Math.min(60, +p.imgGapC || 0)) : imgGapPx(n);
+  const g = p.imgGap === 'c' ? Math.max(-120, Math.min(200, +p.imgGapC || 0)) : imgGapPx(n);
   // 每張分開調（上下直排、一排並列）：第 j 張跟前一張的距離
   const lay = layoutOf(p), each = p.imgGap === 'each' && (lay === 'stack' || lay === 'row');
   if (each) {
-    const ge = j => Math.max(-120, Math.min(60, +((p.gapEach || [])[j - 1]) || 0));
+    const ge = j => Math.max(-120, Math.min(200, +((p.gapEach || [])[j - 1]) || 0));
     return `<div class="pl n${n} lay-${lay}${fit ? ' fitspec' : ''}" style="--ig:0px;--ign:0px">${ims.map((im, j) => `<div class="pic" style='${css(photoSrc(im, rk))}${iar(im)};${j ? (lay === 'row' ? `margin-left:${ge(j)}px` : `margin-top:${ge(j)}px`) : ''}'></div>`).join('')}</div>`;
   }
   const one = im => `<div class="pic" style='${css(photoSrc(im, rk))}${iar(im)}'></div>`;
@@ -2734,8 +2734,8 @@ function renderEditor() {
     ${ratioKey() === 'orig' ? '<p class="hint" style="margin:4px 0 0">單張、多張都一樣：每張圖自動裁掉四周的透明或白色空白，圖框跟著圖片形狀走（鋼琴這種很寬的圖就是扁長的框），空間用得最滿。很高的直式圖最多到 3:4 的高度。</p>' : ''}
     <label class="f">多張圖片之間的間距</label>
     <div class="segs segw">${[['auto', '自動（3 張以上靠近）'], ['0', '0'], ['2', '2px'], ['4', '4px'], ['6', '6px'], ['10', '10px'], ['c', '自訂']].map(([v, t]) => `<button class="${String(doc.imgGap || 'auto') === v ? 'on' : ''}" data-act="docset" data-k="imgGap" data-v="${v}">${t}</button>`).join('')}</div>
-    ${doc.imgGap === 'c' ? `<div class="rng"><input type="range" min="-120" max="60" step="1" data-path="imgGapC" value="${esc(doc.imgGapC ?? 4)}" aria-label="圖片間距"><span data-rv="imgGapC" data-unit="px" style="width:62px">${esc(doc.imgGapC ?? 4)}px</span></div>
-    <p class="hint" style="margin:4px 0 0">拉到負數，下一張圖會往上疊，把照片上下的白邊吃掉，圖跟圖就能靠得很近。</p>` : ''}
+    ${doc.imgGap === 'c' ? `<div class="rng"><input type="range" min="-120" max="200" step="1" data-path="imgGapC" value="${esc(doc.imgGapC ?? 4)}" aria-label="圖片間距"><span data-rv="imgGapC" data-unit="px" style="width:62px">${esc(doc.imgGapC ?? 4)}px</span></div>
+    <p class="hint" style="margin:4px 0 0">往右拉（正數）圖片分得越開，最多 200px；拉到負數，下一張圖會往上疊，圖跟圖靠得更近。</p>` : ''}
     <label class="f">照片四周留白（產品佔圖框的比例）</label>
     <div class="rng"><input type="range" min="70" max="100" step="2" data-path="imgFill" value="${imgFill()}" aria-label="照片留白"><span data-rv="imgFill" data-unit="%" style="width:56px">${imgFill()}%</span></div>
     <p class="hint" style="margin:4px 0 0">白底或素色底的照片，產品會自動置中；拉到 100% 產品就頂到框邊，留白最少。</p>
@@ -2945,15 +2945,15 @@ function renderEditor() {
           <label class="f">大圖寬度</label><div class="rng"><input type="range" min="30" max="100" step="1" data-path="pages.${i}.mx.bigW" data-rvk="mxw${i}" value="${esc(X.bigW)}" aria-label="大圖寬度"><span data-rv="mxw${i}" style="width:56px">${esc(X.bigW)}%</span></div>
           <p class="hint" style="margin:4px 0 0">小圖越多，每排放多一點或把大圖縮小，規格旁的空間就不會被圖片撐太長。</p></div>`;
       })() : ''}
+      <label class="f">${layoutOf(p) === 'stack' ? '上下圖片之間的間隔（這個產品）' : '這個產品的圖片間距'}</label>
+      <div class="segs segw"><button class="${!p.imgGap ? 'on' : ''}" data-act="pgap" data-i="${i}" data-v="">跟整份一樣（${imgGapPx(p.imgs.length)}px）</button><button class="${p.imgGap === 'c' ? 'on' : ''}" data-act="pgap" data-i="${i}" data-v="c">${layoutOf(p) === 'stack' ? '自訂間隔' : '統一自訂'}</button><button class="${p.imgGap === 'each' ? 'on' : ''}" data-act="pgap" data-i="${i}" data-v="each">每張分開調</button></div>
+      ${p.imgGap === 'each' ? (['stack', 'row'].includes(layoutOf(p)) ? p.imgs.slice(1, MAX_IMGS).map((_, k) => `<label class="f" style="margin-top:6px">圖 ${k + 1} ↔ 圖 ${k + 2}</label><div class="rng"><input type="range" min="-120" max="200" step="1" data-path="pages.${i}.gapEach.${k}" data-rvk="pge${i}_${k}" value="${esc((p.gapEach || [])[k] ?? 0)}" aria-label="圖 ${k + 1} 和圖 ${k + 2} 的間距"><span data-rv="pge${i}_${k}" data-unit="px" style="width:62px">${esc((p.gapEach || [])[k] ?? 0)}px</span></div>`).join('')
+        : '<p class="hint">「每張分開調」只在「上下直排」或「一排並列」有效，請先把這個產品的圖片排列改成其中一種。</p>') : ''}
+      ${p.imgGap === 'c' ? `<div class="rng"><input type="range" min="-120" max="200" step="1" data-path="pages.${i}.imgGapC" data-rvk="pg${i}" value="${esc(p.imgGapC ?? 0)}" aria-label="這個產品的圖片間距"><span data-rv="pg${i}" data-unit="px" style="width:62px">${esc(p.imgGapC ?? 0)}px</span></div>
+      <p class="hint" style="margin:4px 0 0">往右拉（正數）＝圖片分開，最多 200px；負數＝圖片往上疊，吃掉照片上下的白邊。</p>` : ''}
       <label class="f">這個產品的圖片框比例</label>
       <div class="segs segw">${[['', `跟整份一樣（${ratioKey() === 'orig' ? '裁白邊' : ratioKey()}）`], ['orig', '裁白邊（照圖片原比例）'], ['4:3', '固定 4:3 框（不裁）']].map(([v, t]) => `<button class="${(RATIOS[p.imgRatio] ? p.imgRatio : '') === v ? 'on' : ''}" data-act="pratio" data-i="${i}" data-v="${v}">${t}</button>`).join('')}</div>
-      ${prodRatio(p) === 'orig' ? '<p class="hint" style="margin:4px 0 0">單張、多張都一樣：去背 PNG 裁掉透明的部分、白底圖裁掉白邊，圖片放到最大、圖跟圖貼得很近。很高的直式圖最多到 3:4 的高度。</p>' : ''}
-      <label class="f">這個產品的圖片間距</label>
-      <div class="segs segw"><button class="${!p.imgGap ? 'on' : ''}" data-act="pgap" data-i="${i}" data-v="">跟整份一樣（${imgGapPx(p.imgs.length)}px）</button><button class="${p.imgGap === 'c' ? 'on' : ''}" data-act="pgap" data-i="${i}" data-v="c">統一自訂</button><button class="${p.imgGap === 'each' ? 'on' : ''}" data-act="pgap" data-i="${i}" data-v="each">每張分開調</button></div>
-      ${p.imgGap === 'each' ? (['stack', 'row'].includes(layoutOf(p)) ? p.imgs.slice(1, MAX_IMGS).map((_, k) => `<label class="f" style="margin-top:6px">圖 ${k + 1} ↔ 圖 ${k + 2}</label><div class="rng"><input type="range" min="-120" max="60" step="1" data-path="pages.${i}.gapEach.${k}" data-rvk="pge${i}_${k}" value="${esc((p.gapEach || [])[k] ?? 0)}" aria-label="圖 ${k + 1} 和圖 ${k + 2} 的間距"><span data-rv="pge${i}_${k}" data-unit="px" style="width:62px">${esc((p.gapEach || [])[k] ?? 0)}px</span></div>`).join('')
-        : '<p class="hint">「每張分開調」只在「上下直排」或「一排並列」有效，請先把這個產品的圖片排列改成其中一種。</p>') : ''}
-      ${p.imgGap === 'c' ? `<div class="rng"><input type="range" min="-120" max="60" step="1" data-path="pages.${i}.imgGapC" data-rvk="pg${i}" value="${esc(p.imgGapC ?? 0)}" aria-label="這個產品的圖片間距"><span data-rv="pg${i}" data-unit="px" style="width:62px">${esc(p.imgGapC ?? 0)}px</span></div>
-      <p class="hint" style="margin:4px 0 0">負數＝圖片往上疊，吃掉照片上下的白邊。</p>` : ''}` : ''}
+      ${prodRatio(p) === 'orig' ? '<p class="hint" style="margin:4px 0 0">單張、多張都一樣：去背 PNG 裁掉透明的部分、白底圖裁掉白邊，圖片放到最大、圖跟圖貼得很近。很高的直式圖最多到 3:4 的高度。</p>' : ''}` : ''}
       ${field('特色重點（選填，一行一點）', `pages.${i}.bullets`, p.bullets, { area: true })}
       <div class="spechd"><label class="f">規格表（項目 / 內容，重要的放前面）</label>
         <span class="sbtns"><button class="btn sm" data-act="condense" data-i="${i}" ${st.busy || !sample || !p.specs.some(r => (r[1] || '').trim()) ? 'disabled' : ''}>✦ 濃縮規格</button>
