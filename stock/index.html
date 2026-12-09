@@ -368,7 +368,7 @@ details.tb>summary .lg{--h:38px;width:70px;flex:0 0 auto}
 .row.g.im .model,.row.g.im .sub2{grid-column:2}
 .row.g.im .qty{grid-column:3}
 .pth{grid-column:1;grid-row:1 / span 2;width:52px;height:52px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--tile);overflow:hidden;cursor:zoom-in;align-self:center}
-.pth img{width:100%;height:100%;object-fit:cover;display:block}
+.pth img{width:100%;height:100%;object-fit:contain;background:#fff;display:block} /* 小圖顯示完整商品，不裁切 */
 #pzBg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
 #pzBg img{max-width:100%;max-height:68vh;border-radius:12px;background:#fff;object-fit:contain}
 #pzBg .pzi{color:#fff;text-align:center;max-width:560px}
@@ -821,7 +821,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-12-09.2';
+const PAGE_VER='2026-12-09.3';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
