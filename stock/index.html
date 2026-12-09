@@ -821,7 +821,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-12-09.1';
+const PAGE_VER='2026-12-09.2';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
@@ -1301,7 +1301,8 @@ function paintHome(){const home=isHomeNow(),b=$('navBack');if(b)b.hidden=home;co
 function paintBack(){const s=NAV[NAV.length-1];paintHome();const f=$('navFab');if(f)f.setAttribute('aria-label',s?'返回 '+navLabel(s):'返回上一頁')}
 // 返回鍵：有寫進瀏覽器紀錄就走瀏覽器的上一頁（手機返回手勢也一樣），沒有就直接還原
 function navGoBack(){if(!NAV.length)return;if(navHist){try{history.back();return}catch(e){}}navRestore()}
-window.addEventListener('popstate',()=>{if(NAV.length)navRestore()});
+// 照片放大的開關也會用到上一頁；關照片時不要跟著退回品牌頁
+window.addEventListener('popstate',()=>{if(window.__pzSkip){window.__pzSkip=false;return}const z=document.getElementById('pzBg');if(z&&!z.hidden)return;if(NAV.length)navRestore()});
 // 標題列的公司 Logo：按下去回首頁
 $('navBack').onclick=()=>goHome();
 // 左下角「上一頁」在頁面最後面才出現，用整頁的點擊來接（它本身是真的按鈕，手機點得到）
@@ -1619,7 +1620,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 <div id="pzBg" hidden role="dialog" aria-modal="true" aria-label="商品照片"><button type="button" id="pzX" aria-label="關閉">×</button><img id="pzImg" alt=""><div class="pzi" id="pzInfo"></div></div>
 <script>
 (function(){const bg=document.getElementById('pzBg');let pushed=false;
-  const close=()=>{if(bg.hidden)return;bg.hidden=true;document.getElementById('pzImg').removeAttribute('src');if(pushed){pushed=false;history.back()}};
+  const close=()=>{if(bg.hidden)return;bg.hidden=true;document.getElementById('pzImg').removeAttribute('src');if(pushed){pushed=false;window.__pzSkip=true;history.back()}};
   document.addEventListener('click',e=>{const p=e.target.closest('[data-pz]');if(!p)return;e.preventDefault();e.stopPropagation();
     const i=((data&&data.items)||[])[+p.dataset.pz];if(!i||!imOK(i))return;
     document.getElementById('pzImg').src=imSrc(i).replace('/photos/t/','/photos/up/');
