@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圖片轉檔</title>
+<style>
+/* VOICE：辦公小工具，清楚、好按
+   IDEA：像一台沖印機：放原片進去，選格式和尺寸，洗出新的照片
+   PICTURE：大大的放入區＋設定面板，就是工具本身
+   COLOUR and TYPE：深藍 #1F4E78＋淡黃放入區，Noto Sans TC
+   LAYOUT：電腦版左設定右清單；手機版由上往下 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a24);--ink:light-dark(#1b2733,#e6edf3);--sub:light-dark(#5b6876,#9fb0c0);--navy:light-dark(#1f4e78,#7fb2e0);--line:light-dark(#d5dde6,#2a3a4a);--yel:light-dark(#fff8dc,#2d2a1a);--card:light-dark(#f6f8fb,#16232f);--ok:light-dark(#1d7a46,#6fd39b)}
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#fff;--ink:#1b2733;--sub:#5b6876;--navy:#1f4e78;--line:#d5dde6;--yel:#fff8dc;--card:#f6f8fb;--ok:#1d7a46}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-x:clip}
+.wrap{max-width:1160px;margin:0 auto;padding:clamp(18px,3.5vw,40px) max(4vw,16px)}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.15;margin:0 0 6px;color:var(--navy)}
+.lead{color:var(--sub);margin:0 0 20px}
+button{font:inherit;cursor:pointer;border-radius:10px;min-height:44px;padding:0 18px;border:1px solid var(--navy);background:transparent;color:var(--navy);font-weight:600}
+button.main{background:var(--navy);color:var(--bg)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,.drop:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="wrap">
+<h1>圖片轉檔</h1>
+<p class="lead">JPG、PNG、WebP、HEIC（iPhone）、BMP、GIF 互轉，可以順便改尺寸、壓縮檔案大小。圖片只在你自己的電腦／手機上處理，不會上傳。</p>
+
+<style>
+.grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.grid>main{order:-1}}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px 16px 6px}
+.panel h2{font-size:17px;margin:0 0 10px;color:var(--navy)}
+.f{margin:0 0 14px}
+.f>span{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0}
+.seg b{display:grid;place-items:center;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-weight:600;cursor:pointer}
+.seg input:checked+b{background:var(--navy);color:var(--bg);border-color:var(--navy)}
+.seg input:focus-visible+b{outline:3px solid #f2b705}
+select,.num{width:100%;font:inherit;font-size:16px;min-height:42px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.hint{color:var(--sub);font-size:13px;margin-top:4px}
+input[type=range]{width:100%;accent-color:var(--navy)}
+.dis{opacity:.45;pointer-events:none}
+</style>
+<div class="grid">
+<aside class="panel" id="panel">
+  <h2>轉檔設定</h2>
+  <div class="f"><span>輸出格式</span>
+    <div class="seg" id="fmt">
+      <label><input type="radio" name="fmt" value="image/jpeg" checked><b>JPG</b></label>
+      <label><input type="radio" name="fmt" value="image/png"><b>PNG</b></label>
+      <label><input type="radio" name="fmt" value="image/webp"><b>WebP</b></label>
+    </div>
+    <div class="hint" id="fmtHint">JPG：照片、掃描檔最常用，檔案小</div>
+  </div>
+  <div class="f"><span>尺寸</span>
+    <select id="mode">
+      <option value="orig">維持原尺寸</option>
+      <option value="long" selected>限制長邊（像素）</option>
+      <option value="pct">按比例縮放（%）</option>
+      <option value="wh">指定寬 × 高（會自動置中裁切）</option>
+    </select>
+    <div id="longBox" class="row2" style="grid-template-columns:1fr">
+      <select id="longSel">
+        <option value="3840">3840（4K）</option>
+        <option value="2560">2560</option>
+        <option value="1920" selected>1920（Full HD，網路用）</option>
+        <option value="1754">1754（A4 150 dpi，文件掃描）</option>
+        <option value="1280">1280</option>
+        <option value="1000">1000（電商商品圖常用）</option>
+        <option value="800">800</option>
+        <option value="custom">自訂…</option>
+      </select>
+      <input class="num" id="longNum" type="number" min="16" max="10000" value="1500" inputmode="numeric" hidden aria-label="自訂長邊像素">
+    </div>
+    <div id="pctBox" class="row2" hidden style="grid-template-columns:1fr"><input class="num" id="pct" type="number" min="1" max="400" value="50" inputmode="numeric" aria-label="縮放百分比"></div>
+    <div id="whBox" class="row2" hidden>
+      <input class="num" id="w" type="number" min="16" max="10000" value="1000" inputmode="numeric" aria-label="寬">
+      <input class="num" id="h" type="number" min="16" max="10000" value="1000" inputmode="numeric" aria-label="高">
+    </div>
+    <div class="hint">比原圖小才會縮；不會把小圖硬放大（％ 模式除外）</div>
+  </div>
+  <div class="f" id="qBox"><span>畫質：<output id="qv">80</output></span>
+    <input type="range" id="q" min="30" max="100" value="80" aria-label="畫質">
+    <div class="hint">80 是清楚又省空間的平衡點</div>
+  </div>
+  <div class="f" id="kbBox"><span>檔案大小上限（選填）</span>
+    <div class="row2" style="grid-template-columns:1fr auto;align-items:center"><input class="num" id="kb" type="number" min="10" max="50000" placeholder="不限制" inputmode="numeric" aria-label="檔案大小上限 KB"><b>KB</b></div>
+    <div class="hint">例如網站限制 500 KB，填 500，會先調低畫質，還不夠再自動縮小尺寸</div>
+  </div>
+  <div class="f" id="bgBox"><span>透明背景改成</span>
+    <select id="bg"><option value="#ffffff">白色</option><option value="#000000">黑色</option></select>
+    <div class="hint">JPG 不支援透明，PNG 的透明處會補上這個顏色</div>
+  </div>
+  <div class="f"><span>檔名</span>
+    <select id="nameMode"><option value="same">保留原檔名</option><option value="suffix">原檔名＋尺寸（例：照片_1920x1080）</option></select>
+  </div>
+</aside>
+
+<main>
+<style>
+.drop{border:2px dashed var(--navy);border-radius:16px;background:var(--yel);min-height:210px;display:grid;place-items:center;text-align:center;padding:24px 16px;cursor:pointer;transition:transform .15s}
+.drop.on{transform:scale(1.01)}
+.drop svg{width:68px;height:68px;color:var(--navy)}
+.drop b{display:block;font-size:20px;margin:6px 0 2px}
+.drop small{color:var(--sub);display:block;margin-top:8px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:20px 0 10px}
+.sum{font-weight:600}.sum em{font-style:normal;color:var(--ok)}
+.list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.it{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+.it img{width:72px;height:72px;object-fit:contain;border-radius:6px;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/12px 12px}
+.nm{font-weight:600;overflow-wrap:anywhere}
+.mt{color:var(--sub);font-size:14px}
+.mt .ok{color:var(--ok);font-weight:600;white-space:nowrap}
+.bad{color:#c0392b;font-weight:600}
+.empty{color:var(--sub);text-align:center;padding:24px;border:1px dashed var(--line);border-radius:12px}
+.msg{min-height:1.6em;color:var(--sub);font-size:14px;margin-top:8px}
+@media(max-width:520px){.it{grid-template-columns:56px minmax(0,1fr)}.it img{width:56px;height:56px}.it button{grid-column:1/-1}}
+</style>
+<div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇或拖曳圖片">
+  <div>
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true">
+      <rect x="6" y="10" width="34" height="28" rx="3" fill="var(--bg)"/><path d="M10 33l9-10 7 7 5-5 6 8"/><circle cx="30" cy="18" r="3"/>
+      <rect x="24" y="28" width="34" height="28" rx="3" fill="var(--bg)"/><path d="M33 42h16M44 37l5 5-5 5"/>
+    </svg>
+    <b>點這裡選圖片，或把圖片拖進來</b>
+    <span>也可以直接按 Ctrl+V（Mac 按 ⌘+V）貼上截圖</span>
+    <small>一次可放很多張；改了「轉檔設定」會自動重新轉換</small>
+  </div>
+</div>
+<input type="file" id="pick" accept="image/*,.heic,.heif" multiple hidden>
+<div class="bar">
+  <span class="sum" id="sum">尚未加入圖片</span>
+  <span style="display:flex;gap:10px;flex-wrap:wrap">
+    <button id="clear" disabled>清空</button>
+    <button id="zip" class="main" disabled>全部下載（ZIP）</button>
+  </span>
+</div>
+<ul class="list" id="list"><li class="empty">轉好的圖片會列在這裡</li></ul>
+<div class="msg" id="msg" role="status"></div>
+</main>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const items = [];                 // {file, name, before, after, blob, url, w, h, err}
+  const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  const fmtB = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const msg = t => { $('msg').textContent = t; };
+  let job = 0;                      // 設定改變時取消舊的轉換
+
+  // ---- 讀取設定（並記住在這台電腦）----
+  const KEY = 'imgconv.v1';
+  const ids = ['mode', 'longSel', 'longNum', 'pct', 'w', 'h', 'q', 'kb', 'bg', 'nameMode'];
+  function opts() {
+    const fmt = document.querySelector('input[name=fmt]:checked').value;
+    return { fmt, mode: $('mode').value, long: $('longSel').value === 'custom' ? +$('longNum').value : +$('longSel').value,
+      pct: +$('pct').value, w: +$('w').value, h: +$('h').value, q: +$('q').value / 100,
+      kb: +$('kb').value || 0, bg: $('bg').value, nameMode: $('nameMode').value };
+  }
+  function save() {
+    try { const o = { fmt: opts().fmt }; ids.forEach(i => o[i] = $(i).value); localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function load() {
+    try {
+      const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o) return;
+      ids.forEach(i => { if (o[i] != null) $(i).value = o[i]; });
+      const r = document.querySelector(`input[name=fmt][value="${o.fmt}"]`); if (r) r.checked = true;
+    } catch (e) {}
+  }
+
+  // 依格式／模式顯示或隱藏對應欄位
+  function syncUI() {
+    const o = opts(), lossy = o.fmt !== 'image/png';
+    $('longBox').hidden = o.mode !== 'long'; $('pctBox').hidden = o.mode !== 'pct'; $('whBox').hidden = o.mode !== 'wh';
+    $('longNum').hidden = $('longSel').value !== 'custom';
+    $('qBox').classList.toggle('dis', !lossy); $('kbBox').classList.toggle('dis', !lossy);
+    $('bgBox').classList.toggle('dis', o.fmt !== 'image/jpeg');
+    $('qv').textContent = $('q').value;
+    $('fmtHint').textContent = { 'image/jpeg': 'JPG：照片、掃描檔最常用，檔案小', 'image/png': 'PNG：保留透明背景、文字截圖最清楚，但檔案較大', 'image/webp': 'WebP：比 JPG 更小，新版瀏覽器與網站都支援（舊版 Office 可能打不開）' }[o.fmt];
+  }
+
+  // ---- 讀圖：一般格式用瀏覽器；HEIC 讀不到時載入轉換程式 ----
+  let heicLib = null;
+  function loadHeic() {
+    if (!heicLib) heicLib = new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+      s.onload = () => ok(window.heic2any); s.onerror = () => { heicLib = null; no(new Error('heic')); };
+      document.head.appendChild(s);
+    });
+    return heicLib;
+  }
+  async function bitmap(blob) {
+    try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
+    catch (e) {
+      const url = URL.createObjectURL(blob);
+      try { const img = new Image(); img.src = url; await img.decode(); return img; }
+      finally { URL.revokeObjectURL(url); }
+    }
+  }
+  async function decode(file) {
+    try { return await bitmap(file); }
+    catch (e) {
+      if (!/\.(heic|heif)$/i.test(file.name) && !/hei[cf]/i.test(file.type)) throw e;
+      msg('正在載入 HEIC 轉換程式（第一次需要幾秒）…');
+      const h2a = await loadHeic();
+      const out = await h2a({ blob: file, toType: 'image/png' });
+      return bitmap(Array.isArray(out) ? out[0] : out);
+    }
+  }
+
+  // ---- 核心：依設定算出尺寸、畫到畫布、輸出 ----
+  function target(w0, h0, o) {
+    let w = w0, h = h0, sx = 0, sy = 0, sw = w0, sh = h0;
+    if (o.mode === 'long' && o.long > 0) { const k = Math.min(1, o.long / Math.max(w0, h0)); w = w0 * k; h = h0 * k; }
+    if (o.mode === 'pct' && o.pct > 0) { w = w0 * o.pct / 100; h = h0 * o.pct / 100; }
+    if (o.mode === 'wh' && o.w > 0 && o.h > 0) {
+      w = o.w; h = o.h;                                   // 等比例填滿後置中裁切
+      const k = Math.max(w / w0, h / h0); sw = w / k; sh = h / k; sx = (w0 - sw) / 2; sy = (h0 - sh) / 2;
+    }
+    return { w: Math.max(1, Math.round(w)), h: Math.max(1, Math.round(h)), sx, sy, sw, sh };
+  }
+  const toBlob = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('enc')), type, q));
+  async function convert(file, o) {
+    const src = await decode(file);
+    const t = target(src.width, src.height, o);
+    const cv = document.createElement('canvas'); cv.width = t.w; cv.height = t.h;
+    const g = cv.getContext('2d');
+    if (o.fmt === 'image/jpeg') { g.fillStyle = o.bg; g.fillRect(0, 0, t.w, t.h); }   // 透明處補色
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, t.sx, t.sy, t.sw, t.sh, 0, 0, t.w, t.h);
+    if (src.close) src.close();
+    let blob = await toBlob(cv, o.fmt, o.q);
+    if (o.fmt === 'image/webp' && blob.type !== 'image/webp') throw new Error('這個瀏覽器不支援輸出 WebP，請改選 JPG');
+    // 有檔案大小上限：逐步調低畫質直到符合（最低 0.3）
+    if (o.kb && o.fmt !== 'image/png' && blob.size > o.kb * 1024) {
+      let lo = 0.3, hi = o.q, best = null;
+      for (let i = 0; i < 7; i++) {
+        const mid = (lo + hi) / 2, b = await toBlob(cv, o.fmt, mid);
+        if (b.size <= o.kb * 1024) { best = b; lo = mid; } else hi = mid;
+      }
+      blob = best || await toBlob(cv, o.fmt, 0.3);
+      // 畫質調到最低還是太大：再把尺寸逐步縮小（每次 85%），直到符合
+      let cw = t.w, ch = t.h, src2 = cv;
+      while (blob.size > o.kb * 1024 && cw > 200) {
+        cw = Math.round(cw * 0.85); ch = Math.round(ch * 0.85);
+        const c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch;
+        const g2 = c2.getContext('2d'); g2.imageSmoothingQuality = 'high';
+        g2.drawImage(src2, 0, 0, cw, ch); src2 = c2;
+        blob = await toBlob(c2, o.fmt, Math.max(0.6, lo));
+        if (blob.size > o.kb * 1024) blob = await toBlob(c2, o.fmt, 0.45);
+      }
+      return { blob, w: cw, h: ch };
+    }
+    return { blob, w: t.w, h: t.h };
+  }
+
+  function outName(file, o, w, h) {
+    const base = (file.name || '貼上的圖片').replace(/\.[^.]+$/, '') || '圖片';
+    return base + (o.nameMode === 'suffix' ? `_${w}x${h}` : '') + '.' + EXT[o.fmt];
+  }
+  function uniq(list) {                                   // 同名檔案自動加 (2)(3)
+    const seen = {};
+    list.forEach(x => { if (!x.name) return; let n = x.name, i = 2; const [b, e] = [n.replace(/\.[^.]+$/, ''), n.split('.').pop()];
+      while (seen[n]) n = `${b}(${i++}).${e}`; seen[n] = 1; x.name = n; });
+  }
+
+  async function process(list) {
+    const my = ++job, o = opts();
+    list.forEach(x => x.pending = true); render();       // 標記為轉換中
+    for (let i = 0; i < list.length; i++) {
+      if (my !== job) return;
+      const x = list[i];
+      msg(`轉換中 ${i + 1} / ${list.length}：${x.file.name || '貼上的圖片'}`);
+      try {
+        const r = await convert(x.file, o);
+        if (my !== job) return;
+        if (x.url) URL.revokeObjectURL(x.url);
+        Object.assign(x, { blob: r.blob, after: r.blob.size, w: r.w, h: r.h, url: URL.createObjectURL(r.blob), err: null, pending: false, name: outName(x.file, o, r.w, r.h) });
+      } catch (e) {
+        x.err = e.message === 'heic' ? '讀不到 HEIC：請確認網路連線，或在 iPhone「設定→相機→格式」改「最相容」'
+          : /WebP/.test(e.message) ? e.message : '讀不到這張圖片，檔案可能損壞或格式不支援';
+        x.blob = null; x.pending = false; x.name = x.file.name || '圖片';
+      }
+      uniq(items); render();
+    }
+    msg(items.some(x => !x.err) ? '完成！按「下載」存檔；很多張可以按「全部下載（ZIP）」。' : '');
+  }
+
+  function render() {
+    const ok = items.filter(x => x.blob && !x.pending);
+    $('zip').disabled = !ok.length || items.some(x => x.pending); $('clear').disabled = !items.length;
+    if (!items.length) { $('list').innerHTML = '<li class="empty">轉好的圖片會列在這裡</li>'; $('sum').textContent = '尚未加入圖片'; return; }
+    const b = ok.reduce((s, x) => s + x.before, 0), a = ok.reduce((s, x) => s + x.after, 0);
+    $('sum').innerHTML = `${ok.length} 張：${fmtB(b)} → <em>${fmtB(a)}</em>` + (b && a < b ? `（省 ${Math.round((1 - a / b) * 100)}%）` : '');
+    $('list').innerHTML = items.map((x, i) => x.err
+      ? `<li class="it"><img alt=""><div><div class="nm">${esc(x.name)}</div><div class="mt"><span class="bad">${esc(x.err)}</span></div></div><span></span></li>`
+      : (!x.blob || x.pending) ? `<li class="it"><img ${x.url ? `src="${x.url}"` : ''} alt=""><div><div class="nm">${esc(x.file.name || '圖片')}</div><div class="mt">轉換中…</div></div><span></span></li>`
+      : `<li class="it"><img src="${x.url}" alt="${esc(x.name)}"><div><div class="nm">${esc(x.name)}</div><div class="mt">${fmtB(x.before)} → <span class="ok">${fmtB(x.after)}</span>｜${x.w}×${x.h}</div></div><button data-i="${i}">下載</button></li>`
+    ).join('');
+  }
+
+  // 下載（一般網頁直接用瀏覽器下載）
+  function saveFile(blob, name) {
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  $('list').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-i]'); if (!btn) return;
+    const x = items[+btn.dataset.i]; if (x && x.blob) saveFile(x.blob, x.name);
+  });
+  $('zip').addEventListener('click', async () => {
+    if (!window.JSZip) { msg('打包程式沒載入（請檢查網路），請一張一張下載。'); return; }
+    const z = new JSZip(); items.filter(x => x.blob).forEach(x => z.file(x.name, x.blob));
+    msg('打包中…');
+    saveFile(await z.generateAsync({ type: 'blob', compression: 'STORE' }), '轉檔圖片.zip');
+    msg('已下載 ZIP。');
+  });
+  $('clear').addEventListener('click', () => { job++; items.forEach(x => x.url && URL.revokeObjectURL(x.url)); items.length = 0; render(); msg(''); });
+
+  // 加入圖片：選檔、拖曳、貼上
+  function add(files) {
+    const fs = [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+    if (!fs.length) { msg('沒有找到圖片檔（PDF 不支援，請先另存成圖片）。'); return; }
+    const fresh = fs.map(f => ({ file: f, before: f.size, name: f.name }));
+    items.push(...fresh); render();
+    process(items.filter(x => (!x.blob || x.pending) && !x.err)); // 連同還沒轉完的一起處理
+  }
+  const drop = $('drop'), pick = $('pick');
+  drop.addEventListener('click', () => pick.click());
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } });
+  pick.addEventListener('change', () => { add(pick.files); pick.value = ''; });
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+  drop.addEventListener('drop', e => add(e.dataTransfer.files));
+  document.addEventListener('paste', e => {
+    const fs = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+    if (fs.length) { e.preventDefault(); add(fs); }
+  });
+
+  // 設定改變：記住設定，已加入的圖片全部重新轉換
+  let t0 = 0;
+  $('panel').addEventListener('input', () => {
+    syncUI(); save();
+    clearTimeout(t0); t0 = setTimeout(() => { if (items.length) { items.forEach(x => x.err = null); process(items.slice()); } }, 350);
+  });
+
+  load(); syncUI();
+  window.__test = { items, add };                         // 給自動測試用
+}
+</script>
+</body>
+</html>
