@@ -240,13 +240,13 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   function target(w0, h0, o) {
     let w = w0, h = h0, sx = 0, sy = 0, sw = w0, sh = h0;
     if (o.mode === 'bill') {
-      // 電費單放在整個框的正中央，但四周預留空間（上下各約 6%），避免不同電腦算出的欄寬、列高有誤差時超出框
-      // 圖片檔只畫到電費單右下方一點點為止，不再做到跟框一樣大，所以就算框實際小一點也不會凸出去
-      const g = BOX[o.plat] || BOX.win, m = BOX.h * 0.06, edge = 3;
+      // 電費單放在整個框的正中央，四周預留約 7% 空白；圖片檔只畫到電費單右下方一點點，
+      // 插圖格本身又在框線下方 6 點，所以圖片不會碰到任何框線
+      const g = BOX[o.plat] || BOX.win, m = BOX.box * 0.07, edge = 3;
       const half = Math.min(g.cx, g.w - g.cx) - m;               // 左右可用的一半寬度
-      const k = Math.min((half * 2) / w0, (BOX.h - m * 2) / h0);
+      const k = Math.min((half * 2) / w0, (BOX.box - m * 2) / h0);
       const dw = w0 * k, dh = h0 * k, s = BOX.dpi / 72;          // 點 → 像素
-      const x0 = g.cx - dw / 2, y0 = (BOX.h - dh) / 2;           // 電費單左上角（從插圖格左上角算）
+      const x0 = g.cx - dw / 2, y0 = BOX.cy - dh / 2;            // 電費單左上角（從插圖格左上角算）
       return { w: Math.round((x0 + dw + edge) * s), h: Math.round((y0 + dh + edge) * s), sx: 0, sy: 0, sw: w0, sh: h0,
                dx: x0 * s, dy: y0 * s, dw: dw * s, dh: dh * s };
     }
@@ -259,8 +259,9 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(h));
     return { w: W, h: H, sx, sy, sw, sh, dx: 0, dy: 0, dw: W, dh: H };
   }
-  // 電費單 Excel 掃描框中間的插圖格（單位：點）：w＝插圖格寬、cx＝整個框的中心在插圖格內的位置、h＝框高
-  const BOX = { win: { w: 366, cx: 189 }, mac: { w: 336.25, cx: 174 }, h: 407, dpi: 300 };
+  // 電費單 Excel 掃描框（單位：點）：w＝插圖格寬、cx＝框的水平中心在插圖格內的位置（Windows／Mac 分開）
+  // box＝整個框高 409.6；插圖格在框頂下方 6 點，所以框的垂直中心在插圖格內 198.8 點處
+  const BOX = { win: { w: 366, cx: 189 }, mac: { w: 336.25, cx: 174 }, box: 409.6, cy: 198.8, dpi: 300 };
 
   // 把 JPG 檔頭的解析度改成指定 dpi，Excel 插入時就會用正確的實際大小
   async function setDpi(blob, dpi) {
