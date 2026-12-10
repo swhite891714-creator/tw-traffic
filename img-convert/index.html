@@ -64,6 +64,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   </div>
   <div class="f"><span>尺寸</span>
     <select id="mode">
+      <option value="bill">剛好放進「電費單 Excel」掃描框</option>
       <option value="orig">維持原尺寸</option>
       <option value="long" selected>限制長邊（像素）</option>
       <option value="pct">按比例縮放（%）</option>
@@ -87,7 +88,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
       <input class="num" id="w" type="number" min="16" max="10000" value="1000" inputmode="numeric" aria-label="寬">
       <input class="num" id="h" type="number" min="16" max="10000" value="1000" inputmode="numeric" aria-label="高">
     </div>
-    <div class="hint">比原圖小才會縮；不會把小圖硬放大（％ 模式除外）</div>
+    <div class="hint" id="sizeHint">比原圖小才會縮；不會把小圖硬放大（％ 模式除外）</div>
   </div>
   <div class="f" id="qBox"><span>畫質：<output id="qv">80</output></span>
     <input type="range" id="q" min="30" max="100" value="80" aria-label="畫質">
@@ -166,10 +167,11 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   const KEY = 'imgconv.v1';
   const ids = ['mode', 'longSel', 'longNum', 'pct', 'w', 'h', 'q', 'kb', 'bg', 'nameMode'];
   function opts() {
-    const fmt = document.querySelector('input[name=fmt]:checked').value;
+    const bill = $('mode').value === 'bill';             // 電費單模式固定輸出白底 JPG
+    const fmt = bill ? 'image/jpeg' : document.querySelector('input[name=fmt]:checked').value;
     return { fmt, mode: $('mode').value, long: $('longSel').value === 'custom' ? +$('longNum').value : +$('longSel').value,
       pct: +$('pct').value, w: +$('w').value, h: +$('h').value, q: +$('q').value / 100,
-      kb: +$('kb').value || 0, bg: $('bg').value, nameMode: $('nameMode').value };
+      kb: bill ? 0 : (+$('kb').value || 0), bg: bill ? '#ffffff' : $('bg').value, nameMode: $('nameMode').value };
   }
   function save() {
     try { const o = { fmt: opts().fmt }; ids.forEach(i => o[i] = $(i).value); localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
@@ -191,6 +193,11 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     $('bgBox').classList.toggle('dis', o.fmt !== 'image/jpeg');
     $('qv').textContent = $('q').value;
     $('fmtHint').textContent = { 'image/jpeg': 'JPG：照片、掃描檔最常用，檔案小', 'image/png': 'PNG：保留透明背景、文字截圖最清楚，但檔案較大', 'image/webp': 'WebP：比 JPG 更小，新版瀏覽器與網站都支援（舊版 Office 可能打不開）' }[o.fmt];
+    const bill = o.mode === 'bill';
+    $('fmt').classList.toggle('dis', bill); if (bill) { document.querySelector('input[name=fmt][value="image/jpeg"]').checked = true; $('fmtHint').textContent = '電費單模式固定輸出 JPG'; $('kbBox').classList.add('dis'); $('bgBox').classList.add('dis'); }
+    $('sizeHint').textContent = bill
+      ? '輸出白底 JPG，高度剛好等於掃描框：在 Excel 點掃描框 → 插入圖片，就會剛好放進框裡，不用再拉大小'
+      : '比原圖小才會縮；不會把小圖硬放大（％ 模式除外）';
   }
 
   // ---- 讀圖：一般格式用瀏覽器；HEIC 讀不到時載入轉換程式 ----
@@ -226,13 +233,35 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   // ---- 核心：依設定算出尺寸、畫到畫布、輸出 ----
   function target(w0, h0, o) {
     let w = w0, h = h0, sx = 0, sy = 0, sw = w0, sh = h0;
+    if (o.mode === 'bill') {
+      // 圖片高度剛好等於掃描框高度（四周留 6 像素白邊），寬度最多 800 像素（Excel 插入時超過約 8.5 吋會被自動縮小）
+      const pad = 6, k = Math.min(BOX.maxW / w0, (BOX.h - pad * 2) / h0);
+      const dw = w0 * k * BOX.k, dh = h0 * k * BOX.k, P = pad * BOX.k;
+      return { w: Math.round(dw + P * 2), h: Math.round(dh + P * 2), sx: 0, sy: 0, sw: w0, sh: h0, dx: P, dy: P, dw, dh };
+    }
     if (o.mode === 'long' && o.long > 0) { const k = Math.min(1, o.long / Math.max(w0, h0)); w = w0 * k; h = h0 * k; }
     if (o.mode === 'pct' && o.pct > 0) { w = w0 * o.pct / 100; h = h0 * o.pct / 100; }
     if (o.mode === 'wh' && o.w > 0 && o.h > 0) {
       w = o.w; h = o.h;                                   // 等比例填滿後置中裁切
       const k = Math.max(w / w0, h / h0); sw = w / k; sh = h / k; sx = (w0 - sw) / 2; sy = (h0 - sh) / 2;
     }
-    return { w: Math.max(1, Math.round(w)), h: Math.max(1, Math.round(h)), sx, sy, sw, sh };
+    const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(h));
+    return { w: W, h: H, sx, sy, sw, sh, dx: 0, dy: 0, dw: W, dh: H };
+  }
+  // 電費單 Excel 掃描框：高約 543 像素（407 點），用 300 dpi 輸出
+  const BOX = { h: 543, maxW: 800, k: 300 / 96, dpi: 300 };
+
+  // 把 JPG 檔頭的解析度改成指定 dpi，Excel 插入時就會用正確的實際大小
+  async function setDpi(blob, dpi) {
+    const b = new Uint8Array(await blob.arrayBuffer());
+    const isJfif = b[2] === 0xFF && b[3] === 0xE0 && b[6] === 0x4A && b[7] === 0x46 && b[8] === 0x49 && b[9] === 0x46 && b[10] === 0;
+    if (isJfif) {
+      b[13] = 1; b[14] = dpi >> 8; b[15] = dpi & 255; b[16] = dpi >> 8; b[17] = dpi & 255;
+      return new Blob([b], { type: 'image/jpeg' });
+    }
+    // 沒有 JFIF 檔頭時自己補一段
+    const app0 = new Uint8Array([0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 1, dpi >> 8, dpi & 255, dpi >> 8, dpi & 255, 0, 0]);
+    return new Blob([b.slice(0, 2), app0, b.slice(2)], { type: 'image/jpeg' });
   }
   const toBlob = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('enc')), type, q));
   async function convert(file, o) {
@@ -242,9 +271,10 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     const g = cv.getContext('2d');
     if (o.fmt === 'image/jpeg') { g.fillStyle = o.bg; g.fillRect(0, 0, t.w, t.h); }   // 透明處補色
     g.imageSmoothingQuality = 'high';
-    g.drawImage(src, t.sx, t.sy, t.sw, t.sh, 0, 0, t.w, t.h);
+    g.drawImage(src, t.sx, t.sy, t.sw, t.sh, t.dx, t.dy, t.dw, t.dh);
     if (src.close) src.close();
     let blob = await toBlob(cv, o.fmt, o.q);
+    if (o.mode === 'bill') return { blob: await setDpi(blob, BOX.dpi), w: t.w, h: t.h };
     if (o.fmt === 'image/webp' && blob.type !== 'image/webp') throw new Error('這個瀏覽器不支援輸出 WebP，請改選 JPG');
     // 有檔案大小上限：逐步調低畫質直到符合（最低 0.3）
     if (o.kb && o.fmt !== 'image/png' && blob.size > o.kb * 1024) {
@@ -360,7 +390,9 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     clearTimeout(t0); t0 = setTimeout(() => { if (items.length) { items.forEach(x => x.err = null); process(items.slice()); } }, 350);
   });
 
-  load(); syncUI();
+  load();
+  if (location.hash === '#bill') $('mode').value = 'bill';  // 從電費單 Excel 的連結打開時，直接選好電費單模式
+  syncUI();
   window.__test = { items, add };                         // 給自動測試用
 }
 </script>
