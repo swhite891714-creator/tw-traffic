@@ -202,7 +202,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     const bill = o.mode === 'bill';
     $('fmt').classList.toggle('dis', bill); if (bill) { document.querySelector('input[name=fmt][value="image/jpeg"]').checked = true; $('fmtHint').textContent = '電費單模式固定輸出 JPG'; $('kbBox').classList.add('dis'); $('bgBox').classList.add('dis'); }
     $('sizeHint').textContent = bill
-      ? '輸出白底 JPG：在 Excel 點掃描框「中間」的提示字 →「插入」→「圖片」，圖片會自動剛好放進框裡、置中，不用再拉'
+      ? '輸出白底 JPG：在 Excel 點掃描框「中間」的提示字 →「插入」→「圖片」，圖片會自動放進框內置中、四周留一點白邊，不用再拉'
       : '比原圖小才會縮；不會把小圖硬放大（％ 模式除外）';
   }
 
@@ -240,14 +240,15 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   function target(w0, h0, o) {
     let w = w0, h = h0, sx = 0, sy = 0, sw = w0, sh = h0;
     if (o.mode === 'bill') {
-      // 輸出大小 = 掃描框中間插圖格的實際大小（單位：點），電費單放在整個框的正中央
-      // Windows 和 Mac 的 Excel 欄寬換算不同，所以分開兩組數字（都在實機量過）
-      const g = BOX[o.plat] || BOX.win, pad = 4.5;
-      const half = Math.min(g.cx, g.w - g.cx) - pad;
-      const k = Math.min((half * 2) / w0, (BOX.h - pad * 2) / h0);
-      const dw = w0 * k, dh = h0 * k, s = BOX.dpi / 72;     // 點 → 像素
-      return { w: Math.round(g.w * s), h: Math.round(BOX.h * s), sx: 0, sy: 0, sw: w0, sh: h0,
-               dx: (g.cx - dw / 2) * s, dy: (BOX.h - dh) / 2 * s, dw: dw * s, dh: dh * s };
+      // 電費單放在整個框的正中央，但四周預留空間（上下各約 6%），避免不同電腦算出的欄寬、列高有誤差時超出框
+      // 圖片檔只畫到電費單右下方一點點為止，不再做到跟框一樣大，所以就算框實際小一點也不會凸出去
+      const g = BOX[o.plat] || BOX.win, m = BOX.h * 0.06, edge = 3;
+      const half = Math.min(g.cx, g.w - g.cx) - m;               // 左右可用的一半寬度
+      const k = Math.min((half * 2) / w0, (BOX.h - m * 2) / h0);
+      const dw = w0 * k, dh = h0 * k, s = BOX.dpi / 72;          // 點 → 像素
+      const x0 = g.cx - dw / 2, y0 = (BOX.h - dh) / 2;           // 電費單左上角（從插圖格左上角算）
+      return { w: Math.round((x0 + dw + edge) * s), h: Math.round((y0 + dh + edge) * s), sx: 0, sy: 0, sw: w0, sh: h0,
+               dx: x0 * s, dy: y0 * s, dw: dw * s, dh: dh * s };
     }
     if (o.mode === 'long' && o.long > 0) { const k = Math.min(1, o.long / Math.max(w0, h0)); w = w0 * k; h = h0 * k; }
     if (o.mode === 'pct' && o.pct > 0) { w = w0 * o.pct / 100; h = h0 * o.pct / 100; }
