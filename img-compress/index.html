@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>電費單圖片壓縮</title>
+<style>
+/* VOICE：辦公用小工具，直接、清楚
+   IDEA：像一台影印機的出紙匣，原檔放進去，小檔出來
+   PICTURE：大大的放入區，就是工具本身
+   COLOUR and TYPE：跟電費單 Excel 同一套深藍 #1F4E78＋淡黃輸入色，Noto Sans TC
+   LAYOUT：單欄，放入區 → 結果清單 → 插入 Excel 的步驟 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a24);--ink:light-dark(#1b2733,#e6edf3);--sub:light-dark(#5b6876,#9fb0c0);--navy:light-dark(#1f4e78,#7fb2e0);--line:light-dark(#d5dde6,#2a3a4a);--yel:light-dark(#fff8dc,#2d2a1a);--card:light-dark(#f6f8fb,#16232f);--ok:light-dark(#1d7a46,#6fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,16px)}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.15;margin:0 0 6px;color:var(--navy)}
+.lead{color:var(--sub);margin:0 0 22px}
+button{font:inherit;cursor:pointer;border-radius:10px;min-height:44px;padding:0 18px;border:1px solid var(--navy);background:transparent;color:var(--navy);font-weight:600}
+button.main{background:var(--navy);color:var(--bg)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,.drop:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="wrap">
+<h1>電費單圖片壓縮</h1>
+<p class="lead">把掃描檔或照片放進來，自動轉成 JPG、縮成 A4 150 dpi，每張約 200～400 KB。下載後再插入 Excel，檔案就不會變大。</p>
+
+<style>
+.drop{border:2px dashed var(--navy);border-radius:16px;background:var(--yel);min-height:230px;display:grid;place-items:center;text-align:center;padding:28px 18px;transition:background .15s,transform .15s}
+.drop.on{transform:scale(1.01);background:color-mix(in srgb,var(--yel) 70%,var(--navy))}
+.drop svg{width:74px;height:74px;color:var(--navy)}
+.drop b{display:block;font-size:20px;margin:8px 0 4px}
+.drop small{color:var(--sub);display:block;margin-top:10px}
+.opts{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:16px 0 0;color:var(--sub);font-size:15px}
+.opts select{font:inherit;font-size:16px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px}
+</style>
+<div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇或拖曳圖片">
+  <div>
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true">
+      <rect x="10" y="6" width="34" height="46" rx="3" fill="var(--bg)"/>
+      <path d="M17 17h20M17 24h20M17 31h14"/>
+      <rect x="22" y="22" width="32" height="38" rx="3" fill="var(--bg)"/>
+      <path d="M38 34v16M31 43l7 7 7-7"/>
+    </svg>
+    <b>點這裡選圖片，或把圖片拖進來</b>
+    <span>也可以直接按 Ctrl+V（Mac 按 ⌘+V）貼上截圖</span>
+    <small>可一次放很多張：JPG、PNG、WebP、BMP；iPhone 的 HEIC 請用 Safari 開啟此頁</small>
+  </div>
+</div>
+<input type="file" id="pick" accept="image/*" multiple hidden>
+<div class="opts">
+  <label>大小：<select id="size">
+    <option value="1754">A4 150 dpi（建議）</option>
+    <option value="2339">A4 200 dpi（字很小時用）</option>
+    <option value="1240">A4 106 dpi（更小）</option>
+  </select></label>
+  <label>畫質：<select id="q">
+    <option value="0.8">標準（建議）</option>
+    <option value="0.9">較清楚</option>
+    <option value="0.7">較小</option>
+  </select></label>
+</div>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:28px 0 10px}
+.sum{font-weight:600}
+.sum em{font-style:normal;color:var(--ok)}
+.list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.it{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+.it img{width:64px;height:64px;object-fit:cover;border-radius:6px;background:var(--line)}
+.nm{font-weight:600;overflow-wrap:anywhere}
+.mt{color:var(--sub);font-size:14px}
+.mt .ok{color:var(--ok);font-weight:600;white-space:nowrap}
+.mt .bad{color:#c0392b;font-weight:600}
+.empty{color:var(--sub);text-align:center;padding:26px;border:1px dashed var(--line);border-radius:12px}
+.msg{min-height:1.6em;color:var(--sub);font-size:14px;margin-top:8px}
+@media(max-width:520px){.it{grid-template-columns:52px minmax(0,1fr)}.it img{width:52px;height:52px}.it button{grid-column:1/-1}}
+</style>
+<div class="bar">
+  <span class="sum" id="sum">尚未加入圖片</span>
+  <span style="display:flex;gap:10px;flex-wrap:wrap">
+    <button id="clear" disabled>清空</button>
+    <button id="zip" class="main" disabled>全部下載（打包成 ZIP）</button>
+  </span>
+</div>
+<ul class="list" id="list"><li class="empty">轉好的圖片會列在這裡</li></ul>
+<div class="msg" id="msg" role="status"></div>
+
+<style>
+.how{margin-top:34px;border-top:2px solid var(--navy);padding-top:18px}
+.how h2{font-size:20px;margin:0 0 10px;color:var(--navy)}
+.how ol{margin:0;padding-inline-start:1.3em}
+.how li{margin:6px 0}
+.how .note{background:var(--yel);border-radius:10px;padding:10px 14px;margin-top:12px;font-size:15px}
+</style>
+<section class="how">
+  <h2>轉好之後，插入 Excel 的方法</h2>
+  <ol>
+    <li>按「下載」存到電腦（ZIP 檔請先解壓縮）。</li>
+    <li>Excel 點選要放的掃描框 →「插入」→「圖片」→「此裝置」（Mac：「從檔案插入圖片」）。</li>
+    <li>選剛剛下載的 JPG，選「放在儲存格上」，拖曳角落縮放進 A4 框。</li>
+    <li>在掃描框左上的藍色格填上掃描日期，系統就會計入已歸檔張數。</li>
+  </ol>
+  <p class="note">不要從這頁或其他地方「複製 → 貼上」到 Excel：貼上的圖會被 Excel 存成很大的 PNG，就白壓縮了。一定要用「插入 → 圖片」。</p>
+</section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+  // ---- 狀態 ----
+  const items = [];            // 每張：{name, before, after, blob, url, w, h, err}
+  let dl = null;               // 下載功能（平台提供，可能為 null）
+  const $ = id => document.getElementById(id);
+  const drop = $('drop'), pick = $('pick'), list = $('list');
+
+  // 位元組轉成好讀的 KB / MB
+  const fmt = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const msg = t => { $('msg').textContent = t; };
+
+  // 讀圖：先用 createImageBitmap（會自動轉正手機照片方向），不行再用 <img>
+  async function decode(file) {
+    try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (e) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image(); img.src = url; await img.decode(); return img;
+      } finally { URL.revokeObjectURL(url); }
+    }
+  }
+
+  // 核心：縮到長邊 maxSide、白底、轉 JPG
+  async function convert(file, maxSide, q) {
+    const src = await decode(file);
+    const w0 = src.width, h0 = src.height;
+    const k = Math.min(1, maxSide / Math.max(w0, h0));
+    const w = Math.round(w0 * k), h = Math.round(h0 * k);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);          // PNG 透明處補白底
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, w, h);
+    if (src.close) src.close();
+    let blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', q));
+    // 原本就是小 JPG、而且尺寸沒變時，保留原檔（避免越壓越大）
+    if (file.type === 'image/jpeg' && k === 1 && file.size <= blob.size) blob = file;
+    return { blob, w, h };
+  }
+
+  // 檔名：原名去掉副檔名，加 .jpg；重複時加編號
+  function outName(name) {
+    const base = (name || '貼上的圖片').replace(/\.[^.]+$/, '') || '圖片';
+    let n = base + '.jpg', i = 2;
+    while (items.some(x => x.name === n)) n = base + '(' + i++ + ').jpg';
+    return n;
+  }
+
+  async function addFiles(files) {
+    const imgs = [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+    if (!imgs.length) { msg('沒有找到圖片檔（PDF 請先另存成圖片）。'); return; }
+    const maxSide = +$('size').value, q = +$('q').value;
+    for (let i = 0; i < imgs.length; i++) {
+      const f = imgs[i];
+      msg('處理中 ' + (i + 1) + ' / ' + imgs.length + '：' + f.name);
+      const it = { name: outName(f.name), before: f.size };
+      try {
+        const r = await convert(f, maxSide, q);
+        Object.assign(it, { blob: r.blob, after: r.blob.size, w: r.w, h: r.h, url: URL.createObjectURL(r.blob) });
+      } catch (e) {
+        it.err = /hei[cf]/i.test(f.name) || /hei[cf]/i.test(f.type)
+          ? '這個瀏覽器讀不了 HEIC，請改用 Safari 開這頁，或 iPhone 相機格式改「最相容」'
+          : '讀不到這張圖片，檔案可能損壞';
+      }
+      items.push(it);
+      render();
+    }
+    msg('完成！' + (dl ? '按「下載」存到電腦。' : '在縮圖上按右鍵（手機長按）→「另存圖片」。'));
+  }
+
+  function render() {
+    const ok = items.filter(x => !x.err);
+    $('zip').disabled = !ok.length || !dl;
+    $('clear').disabled = !items.length;
+    if (!items.length) { list.innerHTML = '<li class="empty">轉好的圖片會列在這裡</li>'; $('sum').textContent = '尚未加入圖片'; return; }
+    const b = ok.reduce((s, x) => s + x.before, 0), a = ok.reduce((s, x) => s + x.after, 0);
+    $('sum').innerHTML = ok.length + ' 張：' + fmt(b) + ' → <em>' + fmt(a) + '</em>' + (b ? '（省 ' + Math.max(0, Math.round((1 - a / b) * 100)) + '%）' : '');
+    list.innerHTML = items.map((x, i) => x.err
+      ? `<li class="it"><img alt=""><div><div class="nm">${esc(x.name)}</div><div class="mt"><span class="bad">${esc(x.err)}</span></div></div><span></span></li>`
+      : `<li class="it"><img src="${x.url}" alt="${esc(x.name)}"><div><div class="nm">${esc(x.name)}</div><div class="mt">${fmt(x.before)} → <span class="ok">${fmt(x.after)}</span>｜${x.w}×${x.h}</div></div>${dl ? `<button data-i="${i}">下載</button>` : '<span></span>'}</li>`
+    ).join('');
+  }
+
+  // 下載單張
+  list.addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-i]'); if (!btn || !dl) return;
+    const x = items[+btn.dataset.i];
+    try { await dl.save({ filename: x.name, data: x.blob }); msg('已下載：' + x.name); }
+    catch (err) { msg('下載被取消或無法下載。'); }
+  });
+
+  // 全部打包成 ZIP
+  $('zip').addEventListener('click', async () => {
+    if (!dl || !window.JSZip) { msg('目前無法打包，請一張一張下載。'); return; }
+    const z = new JSZip();
+    items.filter(x => !x.err).forEach(x => z.file(x.name, x.blob));
+    msg('打包中…');
+    const blob = await z.generateAsync({ type: 'blob', compression: 'STORE' });
+    try { await dl.save({ filename: '電費單圖片_壓縮.zip', data: blob }); msg('已下載 ZIP，解壓縮後再插入 Excel。'); }
+    catch (err) { msg('下載被取消或無法下載。'); }
+  });
+
+  $('clear').addEventListener('click', () => { items.forEach(x => x.url && URL.revokeObjectURL(x.url)); items.length = 0; render(); msg(''); });
+
+  // 選檔、拖曳、貼上
+  drop.addEventListener('click', () => pick.click());
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } });
+  pick.addEventListener('change', () => { addFiles(pick.files); pick.value = ''; });
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+  drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+  document.addEventListener('paste', e => {
+    const fs = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+    if (fs.length) { e.preventDefault(); addFiles(fs); }
+  });
+
+  // 測試用：讓自動測試可以直接呼叫
+  window.__test = { addFiles, items };
+
+  // 一般網頁（GitHub Pages）直接用瀏覽器下載
+  dl = {
+    save: async ({ filename, data }) => {
+      const url = URL.createObjectURL(data);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+  };
+  render();
+}
+</script>
+</body>
+</html>
