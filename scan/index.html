@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="序號掃描">
+<meta name="theme-color" content="#1f5f4e">
+<title>序號即時掃描</title>
+<style>
+:root{--bg:#f4f6f4;--card:#fff;--fg:#1d2420;--mute:#5d6b63;--line:#d6ddd8;--accent:#1f5f4e;--ok:#1f8a4c;--warn:#b5651d;--bad:#b3261e;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:grid;gap:10px}
+h1{font-size:20px;margin:4px 0 0}
+.note{color:var(--mute);font-size:14px;margin:0}
+.btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.warn{border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.45}
+.cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;max-width:100%}
+#reader{width:100%;height:100%}
+#reader video{width:100%!important;height:100%!important;object-fit:cover}
+.cam .aim{position:absolute;left:8%;right:8%;top:32%;bottom:32%;border:3px solid rgba(255,255,255,.85);border-radius:10px;pointer-events:none;transition:border-color .15s,background .15s}
+.cam.hit .aim{border-color:#3ddc84;background:rgba(61,220,132,.25)}
+.cam.dup .aim{border-color:#ffb020;background:rgba(255,176,32,.25)}
+.cam .idle{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:16px;font-weight:700}
+.row{display:flex;gap:10px;align-items:center}
+.row.split{justify-content:space-between}
+.st{font-weight:700;border-radius:10px;padding:9px 12px;background:#e8efe9;min-height:2.6em;word-break:break-all}
+.st.ok{background:#d3f0dc}.st.dup{background:#ffe9c7}.st.skip{background:#eceff1;color:var(--mute)}
+.add{display:flex;gap:8px}.add input{flex:1;min-width:0;font:20px ui-monospace,Menlo,monospace;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 0}
+.list h2{font-size:16px;margin:4px 14px 6px;display:flex;justify-content:space-between}
+.item{display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-top:1px solid var(--line)}
+.item .n{color:var(--mute);font-size:13px;width:2em;text-align:right}
+.item code{flex:1;font:17px ui-monospace,Menlo,monospace;word-break:break-all}
+.item .fmt{font-size:12px;color:var(--mute)}
+.item .x{border:0;background:none;color:var(--bad);font-size:22px;padding:2px 10px;cursor:pointer}
+.empty{padding:14px;color:var(--mute);text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.bar .in{max-width:560px;margin:0 auto;display:flex;justify-content:space-between;gap:24px}
+.bar .pri{flex:1;max-width:260px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 14px;border-radius:12px;font-size:15px;display:flex;gap:14px;align-items:center;max-width:92vw;z-index:9}
+.toast button{background:none;border:0;color:#7fe0b0;font:inherit;font-weight:700}
+.done{background:#d3f0dc;border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.done a{color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>序號即時掃描</h1>
+  <p class="note">鏡頭對準序號條碼或 QR 碼，讀到會「嗶」一聲自動記下，不用按。全部掃完按下面「全部拷貝」，再到進銷存「序號記事本」貼上。</p>
+
+  <div class="cam" id="cam"><div id="reader"></div><div class="aim"></div><div class="idle" id="idle">按下面「開始掃描」打開鏡頭</div></div>
+  <div class="row split">
+    <button class="btn pri" id="go">▶ 開始掃描</button>
+    <label class="chk"><input type="checkbox" id="prod"> 也收商品條碼（EAN／UPC）</label>
+  </div>
+  <div class="st" id="st">還沒開始</div>
+
+  <div class="add">
+    <input id="man" placeholder="沒有條碼？打字或用「掃描文字」" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <button class="btn" id="manAdd">加入</button>
+  </div>
+
+  <div class="done" id="done" hidden>
+    <b id="doneTxt">已拷貝</b>
+    <span>到進銷存 →「更多」→「序號記事本」→ 填客戶 → 在「打字或貼上」框<b>長按 → 貼上 → 加入</b>。</span>
+    <a href="https://claude.ai/artifact/Y5HBNnXEhYcp8nBy4GTRMq" target="_blank" rel="noopener">打開進銷存 ›</a>
+  </div>
+
+  <div class="list"><h2><span>已掃到 <b id="cnt">0</b> 個</span></h2><div id="items"></div></div>
+</div>
+
+<div class="bar"><div class="in">
+  <button class="btn warn" id="clr">清空</button>
+  <button class="btn pri" id="copy">📋 全部拷貝</button>
+</div></div>
+<div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastU" hidden>復原</button></div>
+
+<script src="html5-qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='snscan-list',PRODF=['EAN_13','EAN_8','UPC_A','UPC_E','UPC_EAN_EXTENSION'];
+let list=[],copied=true,scanner=null,running=false,cand={v:'',t:0},lastHit={v:'',t:0},ac=null;
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');list=s.list||[];copied=s.copied!==false;$('prod').checked=!!s.prod}catch(_){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({list,copied,prod:$('prod').checked}))}catch(_){}}
+function clean(t){
+  t=String(t||'').trim().replace(/(?:\bS\s*\/\s*N\b|\bSERIAL\s*(?:NO\.?|NUMBER|#)?|\bSN(?=\s*[:#.：]|\s))\s*[:#.：]?\s*/gi,' ').trim();
+  const a=t.split(/[\s,，、;；]+/).map(v=>v.replace(/^[-.:#/]+|[-.:#/]+$/g,'')).filter(Boolean),d=a.filter(v=>/\d/.test(v));
+  return (d.length?d:a);
+}
+function beep(ok){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=ok?1320:330;g.gain.value=.1;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+(ok?.09:.22))}catch(_){}try{navigator.vibrate&&navigator.vibrate(ok?60:[40,60,40])}catch(_){}}
+function flash(c){const el=$('cam');el.classList.remove('hit','dup');void el.offsetWidth;el.classList.add(c);setTimeout(()=>el.classList.remove(c),450)}
+function status(t,c){const s=$('st');s.className='st '+(c||'');s.textContent=t}
+let tT=0;function toast(t,undo){$('toastT').textContent=t;$('toastU').hidden=!undo;$('toastU').onclick=()=>{if(undo)undo();$('toast').hidden=true};$('toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('toast').hidden=true,undo?6000:2500)}
+function render(){
+  $('cnt').textContent=list.length;
+  $('items').innerHTML=list.length?list.map((x,i)=>`<div class="item"><span class="n">${i+1}</span><code>${x.v.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</code><span class="fmt">${x.f}</span><button class="x" data-i="${i}" aria-label="刪除">×</button></div>`).reverse().join(''):'<div class="empty">還沒有序號</div>';
+  $('copy').disabled=!list.length;$('clr').disabled=!list.length;
+}
+$('items').onclick=e=>{const b=e.target.closest('.x');if(!b)return;const i=+b.dataset.i,it=list[i];list.splice(i,1);copied=false;save();render();toast(`刪掉 ${it.v}`,()=>{list.splice(i,0,it);save();render()})};
+function addCodes(codes,f){
+  const added=[],dup=[];
+  for(const v of codes){if(list.some(x=>x.v===v))dup.push(v);else{list.push({v,f,t:Date.now()});added.push(v)}}
+  if(added.length){copied=false;$('done').hidden=true;save();render()}
+  return {added,dup};
+}
+function onRead(text,fmt){
+  const now=Date.now();
+  if(text===lastHit.v&&now-lastHit.t<2500){lastHit.t=now;return} // 同一個條碼還在畫面裡：不吵，要移開 2.5 秒再對準才會再提醒
+  if(PRODF.includes(fmt)&&!$('prod').checked){if(text!==lastHit.v){lastHit={v:text,t:now};status(`略過商品條碼 ${text}（不是序號）`,'skip')}return}
+  if(cand.v!==text||now-cand.t>1500){cand={v:text,t:now};return} // 連續讀到兩次一樣才算，避免讀錯
+  cand={v:'',t:0};lastHit={v:text,t:now};
+  const codes=clean(text);if(!codes.length)return;
+  const r=addCodes(codes,fmt.replace('_',''));
+  if(r.added.length){beep(true);flash('hit');status(`✓ ${r.added.join('、')}　（共 ${list.length} 個）`,'ok')}
+  else{beep(false);flash('dup');status(`已經掃過：${r.dup.join('、')}`,'dup')}
+}
+async function start(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(_){}
+  $('go').disabled=true;status('打開鏡頭中…');
+  try{
+    scanner=scanner||new Html5Qrcode('reader',{verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+    await scanner.start({facingMode:'environment'},{fps:12,qrbox:(w,h)=>({width:Math.floor(w*.84),height:Math.floor(h*.36)}),disableFlip:true},
+      (t,r)=>onRead(t,(r&&r.result&&r.result.format&&r.result.format.formatName)||''),()=>{});
+    running=true;$('idle').hidden=true;$('go').textContent='⏸ 暫停';status('對準條碼，讀到會自動記下');
+  }catch(e){status('打不開鏡頭：請在跳出的視窗按「允許」，或到 設定 → Safari → 相機 改成允許。（'+(e&&e.message||e)+'）','dup')}
+  $('go').disabled=false;
+}
+async function stop(){try{await scanner.stop()}catch(_){}running=false;$('idle').hidden=false;$('idle').textContent='已暫停，按「開始掃描」繼續';$('go').textContent='▶ 開始掃描';status(`已暫停（共 ${list.length} 個）`)}
+$('go').onclick=()=>running?stop():start();
+$('prod').onchange=save;
+function manTake(){const c=clean($('man').value);$('man').value='';if(!c.length)return;const r=addCodes(c,'手打');if(r.added.length){beep(true);status(`✓ ${r.added.join('、')}　（共 ${list.length} 個）`,'ok')}else{beep(false);status(`已經掃過：${r.dup.join('、')}`,'dup')}$('man').focus()}
+$('manAdd').onclick=manTake;
+$('man').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();manTake()}});
+$('copy').onclick=async()=>{
+  const txt=list.map(x=>x.v).join('\n');let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true}catch(_){
+    const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,txt.length);try{ok=document.execCommand('copy')}catch(_){}ta.remove();
+  }
+  if(ok){copied=true;save();if(running)stop();$('doneTxt').textContent=`已拷貝 ${list.length} 個序號`;$('done').hidden=false;$('done').scrollIntoView({behavior:'smooth',block:'center'})}
+  else toast('拷貝失敗，請再按一次');
+};
+let clrArm=0;
+$('clr').onclick=()=>{
+  if(!copied&&Date.now()-clrArm>3000){clrArm=Date.now();$('clr').textContent='再按一次清空';setTimeout(()=>$('clr').textContent='清空',3000);toast('這些序號還沒拷貝，確定要清空就再按一次');return}
+  const old=list;list=[];copied=true;$('clr').textContent='清空';$('done').hidden=true;save();render();status('已清空');
+  toast(`清空了 ${old.length} 個`,()=>{list=old;copied=false;save();render();status(`已復原 ${list.length} 個`)});
+};
+window.addEventListener('beforeunload',e=>{if(list.length&&!copied){e.preventDefault();e.returnValue=''}});
+render();if(list.length)status(`上次掃的 ${list.length} 個還在${copied?'（已拷貝過）':'，還沒拷貝'}`);
+</script>
+</body>
+</html>
