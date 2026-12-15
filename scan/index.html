@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="序號掃描">
 <meta name="theme-color" content="#1f5f4e">
-<title>序號即時掃描</title>
+<title>條碼即時掃描</title>
 <style>
 :root{--bg:#f4f6f4;--card:#fff;--fg:#1d2420;--mute:#5d6b63;--line:#d6ddd8;--accent:#1f5f4e;--ok:#1f8a4c;--warn:#b5651d;--bad:#b3261e;color-scheme:light}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -54,13 +54,13 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
 </head>
 <body>
 <div class="wrap">
-  <h1>序號即時掃描</h1>
-  <p class="note">鏡頭對準序號條碼或 QR 碼，讀到會「嗶」一聲自動記下，不用按。全部掃完按下面「全部拷貝」，再到進銷存「序號記事本」貼上。</p>
+  <h1>條碼即時掃描</h1>
+  <p class="note">鏡頭對準條碼（商品條碼、序號條碼、QR 碼都可以），讀到會「嗶」一聲自動記下，不用按。全部掃完按下面「全部拷貝」，再到進銷存「序號記事本」貼上。</p>
 
   <div class="cam" id="cam"><video id="vid" playsinline muted autoplay></video><div class="aim"></div><div class="idle" id="idle">按下面「開始掃描」打開鏡頭</div></div>
   <div class="row split">
     <button class="btn pri" id="go">▶ 開始掃描</button>
-    <label class="chk"><input type="checkbox" id="prod"> 也收商品條碼（EAN／UPC）</label>
+    <label class="chk"><input type="checkbox" id="prod"> 只收序號（略過 EAN／UPC 商品條碼）</label>
   </div>
   <div class="tools" id="tools" hidden>
     <label class="sel">鏡頭 <select id="camSel"></select></label>
@@ -100,8 +100,8 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
 const $=id=>document.getElementById(id);
 const KEY='snscan-list',PRODF=['EAN_13','EAN_8','UPC_A','UPC_E','UPC_EAN_EXTENSION'],WEAK=['CODE_39','CODABAR','ITF'];
 let list=[],copied=true,running=false,cand={v:'',t:0},lastHit={v:'',t:0},ac=null;
-try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');list=s.list||[];copied=s.copied!==false;$('prod').checked=!!s.prod}catch(_){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({list,copied,prod:$('prod').checked}))}catch(_){}}
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');list=s.list||[];copied=s.copied!==false;$('prod').checked=!!s.skipProd}catch(_){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({list,copied,skipProd:$('prod').checked}))}catch(_){}}
 function clean(t){
   t=String(t||'').trim().replace(/(?:\bS\s*\/\s*N\b|\bSERIAL\s*(?:NO\.?|NUMBER|#)?|\bSN(?=\s*[:#.：]|\s))\s*[:#.：]?\s*/gi,' ').trim();
   const a=t.split(/[\s,，、;；]+/).map(v=>v.replace(/^[-.:#/]+|[-.:#/]+$/g,'')).filter(Boolean),d=a.filter(v=>/\d/.test(v));
@@ -126,7 +126,7 @@ function addCodes(codes,f){
 function onRead(text,fmt){
   const now=Date.now();
   if(text===lastHit.v&&now-lastHit.t<2500){lastHit.t=now;return} // 同一個條碼還在畫面裡：不吵，要移開 2.5 秒再對準才會再提醒
-  if(PRODF.includes(fmt)&&!$('prod').checked){if(text!==lastHit.v){lastHit={v:text,t:now};status(`略過商品條碼 ${text}（不是序號）`,'skip')}return}
+  if(PRODF.includes(fmt)&&$('prod').checked){if(text!==lastHit.v){lastHit={v:text,t:now};status(`略過商品條碼 ${text}（目前勾了「只收序號」）`,'skip')}return}
   if(WEAK.includes(fmt)&&(cand.v!==text||now-cand.t>2000)){cand={v:text,t:now};return} // 沒有檢查碼的條碼：連續讀到兩次一樣才算
   cand={v:'',t:0};lastHit={v:text,t:now};
   const codes=clean(text);if(!codes.length)return;
@@ -204,7 +204,7 @@ $('photo').onchange=async()=>{
   status('讀取照片中…');
   const got=await readPhoto(f);
   if(!got){beep(false);status('這張照片讀不到條碼：請讓條碼靠近、對焦清楚再拍一次','dup');return}
-  if(PRODF.includes(got.f)&&!$('prod').checked){status(`這張讀到的是商品條碼 ${got.t}（不是序號），請只拍序號那一條`,'skip');beep(false);return}
+  if(PRODF.includes(got.f)&&$('prod').checked){status(`這張讀到商品條碼 ${got.t}，但目前勾了「只收序號」所以略過`,'skip');beep(false);return}
   const r=addCodes(clean(got.t),got.f.replace('_',''));
   if(r.added.length){beep(true);status(`✓ ${r.added.join('、')}　（共 ${list.length} 個）`,'ok')}else{beep(false);status(`已經掃過：${r.dup.join('、')}`,'dup')}
 };
