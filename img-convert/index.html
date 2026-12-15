@@ -65,6 +65,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   <div class="f"><span>尺寸</span>
     <select id="mode">
       <option value="bill">放進帳單歸檔 Excel 掃描框</option>
+      <option value="att">放進出勤異常表掃描框（橫式）</option>
       <option value="orig">維持原尺寸</option>
       <option value="long" selected>限制長邊（像素）</option>
       <option value="pct">按比例縮放（%）</option>
@@ -173,7 +174,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   const KEY = 'imgconv.v1';
   const ids = ['plat', 'mode', 'longSel', 'longNum', 'pct', 'w', 'h', 'q', 'kb', 'bg', 'nameMode'];
   function opts() {
-    const bill = $('mode').value === 'bill';             // 帳單歸檔模式固定輸出白底 JPG
+    const bill = !!BOXES[$('mode').value];               // 放進 Excel 掃描框的模式（帳單、出勤異常表）固定輸出白底 JPG
     const fmt = bill ? 'image/jpeg' : document.querySelector('input[name=fmt]:checked').value;
     return { fmt, mode: $('mode').value, long: $('longSel').value === 'custom' ? +$('longNum').value : +$('longSel').value,
       pct: +$('pct').value, w: +$('w').value, h: +$('h').value, q: +$('q').value / 100,
@@ -193,15 +194,17 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   // 依格式／模式顯示或隱藏對應欄位
   function syncUI() {
     const o = opts(), lossy = o.fmt !== 'image/png';
-    $('platBox').hidden = o.mode !== 'bill'; $('longBox').hidden = o.mode !== 'long'; $('pctBox').hidden = o.mode !== 'pct'; $('whBox').hidden = o.mode !== 'wh';
+    $('platBox').hidden = !BOXES[o.mode]; $('longBox').hidden = o.mode !== 'long'; $('pctBox').hidden = o.mode !== 'pct'; $('whBox').hidden = o.mode !== 'wh';
     $('longNum').hidden = $('longSel').value !== 'custom';
     $('qBox').classList.toggle('dis', !lossy); $('kbBox').classList.toggle('dis', !lossy);
     $('bgBox').classList.toggle('dis', o.fmt !== 'image/jpeg');
     $('qv').textContent = $('q').value;
     $('fmtHint').textContent = { 'image/jpeg': 'JPG：照片、掃描檔最常用，檔案小', 'image/png': 'PNG：保留透明背景、文字截圖最清楚，但檔案較大', 'image/webp': 'WebP：比 JPG 更小，新版瀏覽器與網站都支援（舊版 Office 可能打不開）' }[o.fmt];
-    const bill = o.mode === 'bill';
-    $('fmt').classList.toggle('dis', bill); if (bill) { document.querySelector('input[name=fmt][value="image/jpeg"]').checked = true; $('fmtHint').textContent = '帳單歸檔模式固定輸出 JPG'; $('kbBox').classList.add('dis'); $('bgBox').classList.add('dis'); }
-    $('sizeHint').textContent = bill
+    const bill = !!BOXES[o.mode];
+    $('fmt').classList.toggle('dis', bill); if (bill) { document.querySelector('input[name=fmt][value="image/jpeg"]').checked = true; $('fmtHint').textContent = '放進 Excel 掃描框的模式固定輸出 JPG'; $('kbBox').classList.add('dis'); $('bgBox').classList.add('dis'); }
+    $('sizeHint').textContent = o.mode === 'att'
+      ? '出勤異常表專用（橫式框，適合橫的單據）。輸出白底 JPG：在 Excel 點掃描框中間的提示字 →「插入」→「圖片」，圖片會自動放進框內置中，不用再拉'
+      : bill
       ? '水費、電費、瓦斯費等帳單歸檔表都適用。輸出白底 JPG：在 Excel 點掃描框「中間」的提示字 →「插入」→「圖片」，圖片會自動放進框內置中、四周留一點白邊，不用再拉'
       : '比原圖小才會縮；不會把小圖硬放大（％ 模式除外）';
   }
@@ -239,8 +242,9 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   // ---- 核心：依設定算出尺寸、畫到畫布、輸出 ----
   function target(w0, h0, o) {
     let w = w0, h = h0, sx = 0, sy = 0, sw = w0, sh = h0;
-    if (o.mode === 'bill') {
-      // 帳單放在掃描框正中央：上下各留約 7%、左右各留 6 點；圖片檔只畫到帳單右下方一點點，
+    const BOX = BOXES[o.mode];
+    if (BOX) {
+      // 單據放在掃描框正中央：上下各留約 7%、左右各留 6 點；圖片檔只畫到單據右下方一點點，
       // 插圖格本身在框線下方 6 點，所以不會壓到任何框線
       const g = BOX[o.plat] || BOX.win, m = BOX.box * 0.07, padX = 6, edge = 3;
       const half = Math.min(g.cx, g.w - g.cx) - padX;            // 左右可用的一半寬度
@@ -261,7 +265,11 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   }
   // 帳單歸檔 Excel（水費、電費、瓦斯費等共用同一種掃描框）掃描框（單位：點）：插圖格在框的正中間，w＝插圖格寬、cx＝其中心（Windows／Mac 欄寬換算不同）
   // box＝整個框高 409.6；插圖格在框頂下方 6 點，所以框的垂直中心在插圖格內 198.8 點處
-  const BOX = { win: { w: 307.5, cx: 153.75 }, mac: { w: 278, cx: 139 }, box: 409.6, cy: 198.8, dpi: 300 };
+  // 出勤異常表（橫式）：插圖格是整列 A:K（Windows 834 點、Mac 實測 764 點），框高 426＝6＋420，dpi 150 讓檔案不會太大
+  const BOXES = {
+    bill: { win: { w: 307.5, cx: 153.75 }, mac: { w: 278, cx: 139 }, box: 409.6, cy: 198.8, dpi: 300 },
+    att:  { win: { w: 834, cx: 417 },      mac: { w: 764, cx: 382 }, box: 426,   cy: 207,   dpi: 150 },
+  };
 
   // 把 JPG 檔頭的解析度改成指定 dpi，Excel 插入時就會用正確的實際大小
   async function setDpi(blob, dpi) {
@@ -286,7 +294,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     g.drawImage(src, t.sx, t.sy, t.sw, t.sh, t.dx, t.dy, t.dw, t.dh);
     if (src.close) src.close();
     let blob = await toBlob(cv, o.fmt, o.q);
-    if (o.mode === 'bill') return { blob: await setDpi(blob, BOX.dpi), w: t.w, h: t.h };
+    if (BOXES[o.mode]) return { blob: await setDpi(blob, BOXES[o.mode].dpi), w: t.w, h: t.h };
     if (o.fmt === 'image/webp' && blob.type !== 'image/webp') throw new Error('這個瀏覽器不支援輸出 WebP，請改選 JPG');
     // 有檔案大小上限：逐步調低畫質直到符合（最低 0.3）
     if (o.kb && o.fmt !== 'image/png' && blob.size > o.kb * 1024) {
@@ -405,6 +413,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) $('plat').value = 'mac';
   load();
   if (location.hash === '#bill') $('mode').value = 'bill';  // 從帳單歸檔 Excel 的連結打開時，直接選好帳單歸檔模式
+  if (location.hash === '#att') $('mode').value = 'att';    // 從出勤異常表的連結打開時，直接選好橫式框
   syncUI();
   window.__test = { items, add };                         // 給自動測試用
 }
