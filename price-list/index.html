@@ -4515,19 +4515,9 @@ function normalize(d) {
   const b = blankDoc();
   const oldRatio = d && d.imgRatio, needOrig = d && !d.origV;
   d = Object.assign(b, d);
-  if (needOrig) {
-    d.origV = 1;
-    if (!oldRatio || oldRatio === '4:3') {
-      d.imgRatio = 'orig';
-      // 之前為了吃掉白邊拉成負數的間距：白邊裁掉後再疊會蓋到圖，改回 2px
-      if (d.imgGap === 'c' && +d.imgGapC < 0) d.imgGapC = '2';
-      (d.pages || []).forEach(q => {
-        if (!q || q.imgRatio) return;
-        if (q.imgGap === 'c' && +q.imgGapC < 0) q.imgGapC = '2';
-        if (Array.isArray(q.gapEach)) q.gapEach = q.gapEach.map(v => +v < 0 ? '2' : v);
-      });
-    }
-  }
+  // 舊的價格表：照當初儲存的圖片比例（沒存過的就是當時預設的 4:3），不自動改成裁白邊，已經排好的版面不會跑掉
+  if (needOrig) { d.origV = 1; d.imgRatio = oldRatio || '4:3'; }
+
   d.titleStyle = Object.assign(defaultTS(), d.titleStyle || {});
   if (!Array.isArray(d.titleStyle.imgs)) d.titleStyle.imgs = [];
   d.specStyle = Object.assign(defaultSS(), d.specStyle || {});
