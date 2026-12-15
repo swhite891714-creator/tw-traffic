@@ -15,12 +15,17 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-sys
 h1{font-size:20px;margin:4px 0 0}
 .note{color:var(--mute);font-size:14px;margin:0}
 .btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer}
+.btn{white-space:nowrap}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.warn{border-color:var(--bad);color:var(--bad)}
 .btn:disabled{opacity:.45}
 .cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;max-width:100%}
 #vid{width:100%;height:100%;object-fit:cover;display:block}
-.cam .aim{position:absolute;left:5%;right:5%;top:25%;bottom:25%;border:3px solid rgba(255,255,255,.85);border-radius:10px;pointer-events:none;transition:border-color .15s,background .15s}
+.cam .aim{position:absolute;left:12%;right:12%;top:38%;bottom:38%;border:3px solid rgba(255,255,255,.95);border-radius:10px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:border-color .15s,background .15s}
+.cam[data-box="L"] .aim{left:5%;right:5%;top:25%;bottom:25%}
+.cam[data-box="S"] .aim{left:22%;right:22%;top:44%;bottom:44%}
+.cam .aim::after{content:"";position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;background:rgba(255,60,60,.85)}
+.cam .shade{position:absolute;inset:0;pointer-events:none;box-shadow:none}
 .cam.hit .aim{border-color:#3ddc84;background:rgba(61,220,132,.25)}
 .cam.dup .aim{border-color:#ffb020;background:rgba(255,176,32,.25)}
 .cam .idle{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:16px;font-weight:700}
@@ -57,7 +62,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
   <h1>條碼即時掃描</h1>
   <p class="note">鏡頭對準條碼（商品條碼、序號條碼、QR 碼都可以），讀到會「嗶」一聲自動記下，不用按。全部掃完按下面「全部拷貝」，再到進銷存「序號記事本」貼上。</p>
 
-  <div class="cam" id="cam"><video id="vid" playsinline muted autoplay></video><div class="aim"></div><div class="idle" id="idle">按下面「開始掃描」打開鏡頭</div></div>
+  <div class="cam" id="cam"><video id="vid" playsinline muted autoplay></video><div class="aim" id="aim"></div><div class="idle" id="idle">按下面「開始掃描」打開鏡頭</div></div>
   <div class="row split">
     <button class="btn pri" id="go">▶ 開始掃描</button>
     <label class="chk"><input type="checkbox" id="prod"> 只收序號（略過 EAN／UPC 商品條碼）</label>
@@ -66,10 +71,11 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
     <label class="sel">鏡頭 <select id="camSel"></select></label>
     <label class="zm" id="zmWrap" hidden>放大 <input type="range" id="zm" min="1" max="5" step="0.1" value="1"></label>
     <button class="btn" id="torch" hidden>💡 補光</button>
+    <button class="btn" id="boxBtn">框框：中</button>
   </div>
   <div class="st" id="st">還沒開始</div>
   <div class="row split">
-    <span class="note">讀不到？試試「換鏡頭」、離遠一點再放大，或用拍照讀取</span>
+    <span class="note">讀錯旁邊的條碼？按「框框」改小，紅線對準要的那一條。讀不到？換鏡頭、放大或拍照讀取</span>
     <label class="btn" id="photoBtn">📸 拍照讀取<input type="file" id="photo" accept="image/*" capture="environment" hidden></label>
   </div>
   <div class="diag" id="diag"></div>
@@ -142,13 +148,20 @@ function decode(cv,hard){try{zr.setHints(hard?H2:H1);const r=zr.decode(new Z.Bin
 let tries=0,triesAt=Date.now(),tps=0,camId='',stream=null,track=null,loopT=0,frameN=0,lastMs=0;try{camId=localStorage.getItem('snscan-cam')||''}catch(_){}
 const work=document.createElement('canvas'),wg=work.getContext('2d',{willReadFrequently:true});
 // 從原始解析度的鏡頭畫面切中間那條來讀（不縮小，細條碼才讀得到）
-function grab(v,fx,fy,maxW){const W=v.videoWidth,H=v.videoHeight;if(!W)return null;const sw=Math.round(W*fx),sh=Math.round(H*fy),k=Math.min(1,maxW/sw);work.width=Math.round(sw*k);work.height=Math.round(sh*k);wg.drawImage(v,(W-sw)/2,(H-sh)/2,sw,sh,0,0,work.width,work.height);return work}
+// 只讀「框框裡」看得到的那一塊：把畫面上的框換算回鏡頭原始畫面的位置（畫面有裁切，不能直接用比例）
+function grab(v,maxW){const W=v.videoWidth,H=v.videoHeight;if(!W)return null;
+  const cr=v.getBoundingClientRect(),ar=$('aim').getBoundingClientRect(),sc=Math.max(cr.width/W,cr.height/H),ox=(W*sc-cr.width)/2,oy=(H*sc-cr.height)/2;
+  let sx=(ar.left-cr.left+ox)/sc,sy=(ar.top-cr.top+oy)/sc,sw=ar.width/sc,sh=ar.height/sc;
+  sx=Math.max(0,sx);sy=Math.max(0,sy);sw=Math.min(W-sx,sw);sh=Math.min(H-sy,sh);if(sw<8||sh<8)return null;
+  const k=Math.min(1,maxW/sw);work.width=Math.round(sw*k);work.height=Math.round(sh*k);wg.drawImage(v,sx,sy,sw,sh,0,0,work.width,work.height);return work}
+let box='M';try{box=localStorage.getItem('snscan-box')||'M'}catch(_){}
+const BOXN={S:'小',M:'中',L:'大'};
+function setBox(b){box=b;$('cam').dataset.box=b;$('boxBtn').textContent='框框：'+BOXN[b];try{localStorage.setItem('snscan-box',b)}catch(_){}}
 function tick(){
   if(!running)return;const v=$('vid'),t0=performance.now();frameN++;
   let r=null;
   if(v.readyState>=2){
-    if(frameN%3===0)r=decode(grab(v,.7,.7,1000),false);        // 2D（QR）或比較大的條碼
-    else r=decode(grab(v,.9,.5,1920),frameN%6===1);           // 橫向細條碼：原始解析度
+    const c=grab(v,1920);if(c)r=decode(c,frameN%2===0);         // 原始解析度，只讀框框內
     tries++;
   }
   lastMs=performance.now()-t0;
@@ -163,7 +176,7 @@ async function start(){
     try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:vc(camId)})}
     catch(e1){stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment'}})}
     track=stream.getVideoTracks()[0];const v=$('vid');v.srcObject=stream;try{await v.play()}catch(_){}
-    running=true;$('idle').hidden=true;$('go').textContent='⏸ 暫停';status('條碼橫放、對準框框，讀到會自動記下');
+    running=true;$('idle').hidden=true;$('go').textContent='⏸ 暫停';status('條碼橫放，紅線對準要讀的那一條，讀到會自動記下');
     clearTimeout(loopT);tick();setupTools();
   }catch(e){status('打不開鏡頭：請在跳出的視窗按「允許」，或到 設定 → Safari → 相機 改成允許。（'+(e&&e.message||e)+'）','dup')}
   $('go').disabled=false;
@@ -180,6 +193,8 @@ async function setupTools(){
     $('torch').hidden=!cap.torch;
   }catch(_){}
 }
+$('boxBtn').onclick=()=>{setBox(box==='M'?'S':box==='S'?'L':'M');status(box==='S'?'框框變小：條碼擠在一起時用，只會讀到紅線那一條':box==='L'?'框框變大：條碼大或拿得比較遠時用':'框框：中')};
+setBox(box);
 $('camSel').onchange=async()=>{camId=$('camSel').value;try{localStorage.setItem('snscan-cam',camId)}catch(_){};if(running)await stop();start()};
 $('zm').oninput=()=>{try{track.applyConstraints({advanced:[{zoom:+$('zm').value}]})}catch(_){}};
 let torchOn=false;$('torch').onclick=()=>{torchOn=!torchOn;try{track.applyConstraints({advanced:[{torch:torchOn}]})}catch(_){};$('torch').textContent=torchOn?'💡 關補光':'💡 補光'};
