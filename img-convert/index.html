@@ -303,8 +303,8 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     }
     g.drawImage(s0, sx, sy, sw, sh, t.dx, t.dy, t.dw, t.dh);
     if (src.close) src.close();
-    // 放進 Excel 掃描框的模式：單據要看得清楚字，畫質至少 92
-    const q = BOXES[o.mode] ? Math.max(o.q, 0.92) : o.q;
+    // 放進 Excel 掃描框的模式：固定輸出 JPG、畫質 85（字一樣清楚，檔案比 PNG 小一半以上）
+    const q = BOXES[o.mode] ? 0.85 : o.q;
     let blob = await toBlob(cv, o.fmt, q);
     if (BOXES[o.mode]) return { blob: await setDpi(blob, BOXES[o.mode].dpi), w: t.w, h: t.h };
     if (o.fmt === 'image/webp' && blob.type !== 'image/webp') throw new Error('這個瀏覽器不支援輸出 WebP，請改選 JPG');
