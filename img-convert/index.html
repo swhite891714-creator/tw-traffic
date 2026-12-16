@@ -48,6 +48,7 @@ button:focus-visible,.drop:focus-visible,select:focus-visible,input:focus-visibl
 select,.num{width:100%;font:inherit;font-size:16px;min-height:42px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .hint{color:var(--sub);font-size:13px;margin-top:4px}
+#platBox .sub{color:var(--sub);font-size:12px;font-weight:700;margin:6px 0 -2px}
 input[type=range]{width:100%;accent-color:var(--navy)}
 .dis{opacity:.45;pointer-events:none}
 </style>
@@ -85,23 +86,27 @@ input[type=range]{width:100%;accent-color:var(--navy)}
       <input class="num" id="longNum" type="number" min="16" max="10000" value="1500" inputmode="numeric" hidden aria-label="自訂長邊像素">
     </div>
     <div id="platBox" class="row2" hidden style="grid-template-columns:1fr">
+      <div class="sub">放進哪種電腦的 Excel</div>
       <select id="plat" aria-label="Excel 在哪種電腦">
-        <option value="win">放進去的 Excel 在 Windows 電腦</option>
-        <option value="mac">放進去的 Excel 在 Mac 電腦</option>
+        <option value="win">Windows 電腦</option>
+        <option value="mac">Mac 電腦</option>
       </select>
-      <select id="enh" aria-label="文件加強">
-        <option value="0">原樣輸出（不加強）</option>
-        <option value="1">文件加強：底色變白、字加深（不銳利化，建議）</option>
-        <option value="2">文件加強＋輕微銳利化（字很糊時才用）</option>
-      </select>
+      <div class="sub">輸出方式</div>
       <select id="pad" aria-label="輸出方式">
-        <option value="excel">輸出給 Excel 框用：插入後自動置中（圖檔左上的空白是用來置中的）</option>
-        <option value="tight">只輸出單據本身：裁到剛好、不留空白（給其他用途）</option>
+        <option value="excel">放 Excel 用（自動置中，左上留白）</option>
+        <option value="tight">只要單據本身（不留白）</option>
       </select>
-      <select id="fix" aria-label="自動擺正與裁白邊">
-        <option value="1">自動擺正、裁掉白邊、一頁有好幾張單據自動分開（建議）</option>
-        <option value="3">自動擺正、裁掉白邊（一頁當一張，不分開）</option>
-        <option value="0">不擺正、不裁邊（照原圖）</option>
+      <div class="sub">擺正與裁切</div>
+      <select id="fix" aria-label="擺正與裁切">
+        <option value="1">擺正＋裁白邊＋多張自動分開</option>
+        <option value="3">擺正＋裁白邊（不分開）</option>
+        <option value="0">不處理（照原圖）</option>
+      </select>
+      <div class="sub">文件加強</div>
+      <select id="enh" aria-label="文件加強">
+        <option value="0">不加強</option>
+        <option value="1">底色變白、字加深（建議）</option>
+        <option value="2">底色變白、字加深＋輕微銳利</option>
       </select>
     </div>
     <div id="pctBox" class="row2" hidden style="grid-template-columns:1fr"><input class="num" id="pct" type="number" min="1" max="400" value="50" inputmode="numeric" aria-label="縮放百分比"></div>
