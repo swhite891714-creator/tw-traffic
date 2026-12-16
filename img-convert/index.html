@@ -91,7 +91,8 @@ input[type=range]{width:100%;accent-color:var(--navy)}
       </select>
       <select id="enh" aria-label="文件加強">
         <option value="0">原樣輸出（不加強）</option>
-        <option value="1">文件加強：底色變白、字變黑、邊緣較銳利</option>
+        <option value="1">文件加強：底色變白、字加深（不銳利化，建議）</option>
+        <option value="2">文件加強＋輕微銳利化（字很糊時才用）</option>
       </select>
       <select id="fix" aria-label="自動擺正與裁白邊">
         <option value="1">自動擺正歪掉的單據、裁掉多餘白邊（建議）</option>
@@ -150,10 +151,10 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     </svg>
     <b>點這裡選圖片，或把圖片拖進來</b>
     <span>也可以直接按 Ctrl+V（Mac 按 ⌘+V）貼上截圖</span>
-    <small>一次可放很多張；改了「轉檔設定」會自動重新轉換</small>
+    <small>一次可放很多張，也可以直接放 PDF（每頁轉一張，比先另存成 JPG 清楚）；改了「轉檔設定」會自動重新轉換</small>
   </div>
 </div>
-<input type="file" id="pick" accept="image/*,.heic,.heif" multiple hidden>
+<input type="file" id="pick" accept="image/*,.heic,.heif,.pdf,application/pdf" multiple hidden>
 <div class="bar">
   <span class="sum" id="sum">尚未加入圖片</span>
   <span style="display:flex;gap:10px;flex-wrap:wrap">
@@ -186,7 +187,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     const fmt = bill ? 'image/jpeg' : document.querySelector('input[name=fmt]:checked').value;
     return { fmt, mode: $('mode').value, long: $('longSel').value === 'custom' ? +$('longNum').value : +$('longSel').value,
       pct: +$('pct').value, w: +$('w').value, h: +$('h').value, q: +$('q').value / 100,
-      plat: $('plat').value, enh: bill && $('enh').value === '1', fix: bill && $('fix').value !== '0', kb: bill ? 0 : (+$('kb').value || 0), bg: bill ? '#ffffff' : $('bg').value, nameMode: $('nameMode').value };
+      plat: $('plat').value, enh: bill ? +$('enh').value : 0, fix: bill && $('fix').value !== '0', kb: bill ? 0 : (+$('kb').value || 0), bg: bill ? '#ffffff' : $('bg').value, nameMode: $('nameMode').value };
   }
   function save() {
     try { const o = { fmt: opts().fmt }; ids.forEach(i => o[i] = $(i).value); localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
@@ -296,7 +297,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   }
   // 文件加強：只看單據範圍算出「紙的顏色」和「字的顏色」，把紙拉成白、字拉成深色，再稍微銳利化
   // （原稿太模糊、對不到焦的沒辦法完全救回，但灰灰的、偏黃的、字太淡的掃描檔會清楚很多）
-  function enhance(g, t) {
+  function enhance(g, t, sharpen) {
     const x = Math.max(0, Math.floor(t.dx)), y = Math.max(0, Math.floor(t.dy));
     const w = Math.min(g.canvas.width - x, Math.ceil(t.dw)), h = Math.min(g.canvas.height - y, Math.ceil(t.dh));
     if (w < 3 || h < 3) return;
@@ -306,20 +307,23 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     for (let i = 0; i < n * 4; i += 4) { H[0][d[i]]++; H[1][d[i + 1]]++; H[2][d[i + 2]]++; }
     const pct = (h, p) => { let c = 0, k = 0; const lim = n * p; for (; k < 256; k++) { c += h[k]; if (c >= lim) break; } return k; };
     const luts = H.map(h => {
-      const bp = pct(h, 0.01), wp = Math.max(bp + 40, pct(h, 0.55));   // 1% 最深＝字，55% 附近＝紙
+      const bp = pct(h, 0.005), wp = Math.max(bp + 40, pct(h, 0.6) - 4);   // 最深 0.5%＝字，60% 附近＝紙（稍微保守，細字不會被吃掉）
       const lut = new Uint8Array(256);
       for (let v = 0; v < 256; v++) lut[v] = Math.max(0, Math.min(255, Math.round((v - bp) * 255 / (wp - bp))));
       return lut;
     });
     for (let i = 0; i < n * 4; i += 4) { d[i] = luts[0][d[i]]; d[i + 1] = luts[1][d[i + 1]]; d[i + 2] = luts[2][d[i + 2]]; }
-    // 銳利化（反銳利遮罩）：原圖 + 0.6 ×（原圖 − 周圍 3×3 平均）
-    const src = new Uint8ClampedArray(d), a = 0.6;
-    for (let yy = 1; yy < h - 1; yy++) for (let xx = 1; xx < w - 1; xx++) {
-      const p = (yy * w + xx) * 4;
-      for (let c = 0; c < 3; c++) {
-        const s = src[p - w * 4 - 4 + c] + src[p - w * 4 + c] + src[p - w * 4 + 4 + c] + src[p - 4 + c] + src[p + c] + src[p + 4 + c]
-                + src[p + w * 4 - 4 + c] + src[p + w * 4 + c] + src[p + w * 4 + 4 + c];
-        d[p + c] = src[p + c] + a * (src[p + c] - s / 9);
+    // 輕微銳利化（只在選「＋輕微銳利化」時）：差異小於 12 的不動（不放大雜訊），強度 0.35，不會出現白邊、字變粗
+    if (sharpen) {
+      const src = new Uint8ClampedArray(d), amt = 0.35, thr = 12;
+      for (let yy = 1; yy < h - 1; yy++) for (let xx = 1; xx < w - 1; xx++) {
+        const p = (yy * w + xx) * 4;
+        for (let c = 0; c < 3; c++) {
+          const s = src[p - w * 4 - 4 + c] + src[p - w * 4 + c] + src[p - w * 4 + 4 + c] + src[p - 4 + c] + src[p + c] + src[p + 4 + c]
+                  + src[p + w * 4 - 4 + c] + src[p + w * 4 + c] + src[p + w * 4 + 4 + c];
+          const diff = src[p + c] - s / 9;
+          if (Math.abs(diff) > thr) d[p + c] = src[p + c] + amt * diff;
+        }
       }
     }
     g.putImageData(img, x, y);
@@ -386,8 +390,36 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     return o;
   }
   const toBlob = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('enc')), type, q));
-  async function convert(file, o) {
-    let src = await decode(file);
+  // ---- PDF：直接從 PDF 用高解析度畫出每一頁（不要先另存 JPG，另存的解析度通常很低才會糊）----
+  let pdfLib = null;
+  function loadPdf() {
+    if (!pdfLib) pdfLib = new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+      s.onload = () => { const L = window.pdfjsLib; L.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'; ok(L); };
+      s.onerror = () => { pdfLib = null; no(new Error('pdf')); };
+      document.head.appendChild(s);
+    });
+    return pdfLib;
+  }
+  const pdfDocs = new WeakMap();
+  async function openPdf(file) {
+    if (!pdfDocs.has(file)) pdfDocs.set(file, loadPdf().then(async L => L.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise));
+    return pdfDocs.get(file);
+  }
+  const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+  async function pdfPage(file, n) {
+    const doc = await openPdf(file), page = await doc.getPage(n);
+    const v0 = page.getViewport({ scale: 1 });
+    const scale = Math.min(400 / 72, 6000 / Math.max(v0.width, v0.height));   // 用 400 dpi 畫，最長邊不超過 6000 像素
+    const v = page.getViewport({ scale });
+    const c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: v }).promise;
+    return c;
+  }
+  async function convert(file, o, pageNo) {
+    let src = pageNo ? await pdfPage(file, pageNo) : await decode(file);
     if (o.fix) src = fixDoc(src);
     const t = target(src.width, src.height, o);
     const cv = document.createElement('canvas'); cv.width = t.w; cv.height = t.h;
@@ -405,7 +437,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     }
     g.drawImage(s0, sx, sy, sw, sh, t.dx, t.dy, t.dw, t.dh);
     if (src.close) src.close();
-    if (o.enh) enhance(g, t);
+    if (o.enh) enhance(g, t, o.enh === 2);
     // 放進 Excel 掃描框的模式：固定輸出 JPG、畫質 85（字一樣清楚，檔案比 PNG 小一半以上）
     const q = BOXES[o.mode] ? 0.85 : o.q;
     let blob = await toBlob(cv, o.fmt, q);
@@ -434,8 +466,8 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     return { blob, w: t.w, h: t.h };
   }
 
-  function outName(file, o, w, h) {
-    const base = (file.name || '貼上的圖片').replace(/\.[^.]+$/, '') || '圖片';
+  function outName(file, o, w, h, page) {
+    const base = ((file.name || '貼上的圖片').replace(/\.[^.]+$/, '') || '圖片') + (page ? `_第${page}頁` : '');
     return base + (o.nameMode === 'suffix' ? `_${w}x${h}` : '') + '.' + EXT[o.fmt];
   }
   function uniq(list) {                                   // 同名檔案自動加 (2)(3)
@@ -452,12 +484,14 @@ input[type=range]{width:100%;accent-color:var(--navy)}
       const x = list[i];
       msg(`轉換中 ${i + 1} / ${list.length}：${x.file.name || '貼上的圖片'}`);
       try {
-        const r = await convert(x.file, o);
+        if (isPdf(x.file) && !x.page) throw new Error('pdf');   // PDF 沒讀到頁數（通常是網路問題）
+        const r = await convert(x.file, o, x.page);
         if (my !== job) return;
         if (x.url) URL.revokeObjectURL(x.url);
-        Object.assign(x, { blob: r.blob, after: r.blob.size, w: r.w, h: r.h, url: URL.createObjectURL(r.blob), err: null, pending: false, name: outName(x.file, o, r.w, r.h) });
+        Object.assign(x, { blob: r.blob, after: r.blob.size, w: r.w, h: r.h, url: URL.createObjectURL(r.blob), err: null, pending: false, name: outName(x.file, o, r.w, r.h, x.page) });
       } catch (e) {
         x.err = e.message === 'heic' ? '讀不到 HEIC：請確認網路連線，或在 iPhone「設定→相機→格式」改「最相容」'
+          : e.message === 'pdf' ? '讀不到 PDF：請確認網路連線（PDF 轉換程式要從網路載入）'
           : /WebP/.test(e.message) ? e.message : '讀不到這張圖片，檔案可能損壞或格式不支援';
         x.blob = null; x.pending = false; x.name = x.file.name || '圖片';
       }
@@ -499,10 +533,17 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   $('clear').addEventListener('click', () => { job++; items.forEach(x => x.url && URL.revokeObjectURL(x.url)); items.length = 0; render(); msg(''); });
 
   // 加入圖片：選檔、拖曳、貼上
-  function add(files) {
-    const fs = [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
-    if (!fs.length) { msg('沒有找到圖片檔（PDF 不支援，請先另存成圖片）。'); return; }
-    const fresh = fs.map(f => ({ file: f, before: f.size, name: f.name }));
+  async function add(files) {
+    const fs = [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name) || isPdf(f));
+    if (!fs.length) { msg('沒有找到圖片或 PDF 檔。'); return; }
+    const fresh = [];
+    for (const f of fs) {
+      if (!isPdf(f)) { fresh.push({ file: f, before: f.size, name: f.name }); continue; }
+      try {                                                 // PDF：每一頁變成一張
+        msg('正在讀取 PDF…'); const doc = await openPdf(f);
+        for (let n = 1; n <= doc.numPages; n++) fresh.push({ file: f, page: n, before: Math.round(f.size / doc.numPages), name: `${f.name}_第${n}頁` });
+      } catch (e) { fresh.push({ file: f, before: f.size, name: f.name, err: '讀不到 PDF：請確認網路連線，或檔案是否有密碼保護' }); }
+    }
     items.push(...fresh); render();
     process(items.filter(x => (!x.blob || x.pending) && !x.err)); // 連同還沒轉完的一起處理
   }
