@@ -89,6 +89,10 @@ input[type=range]{width:100%;accent-color:var(--navy)}
         <option value="win">放進去的 Excel 在 Windows 電腦</option>
         <option value="mac">放進去的 Excel 在 Mac 電腦</option>
       </select>
+      <select id="enh" aria-label="文件加強">
+        <option value="0">原樣輸出（不加強）</option>
+        <option value="1">文件加強：底色變白、字變黑、邊緣較銳利</option>
+      </select>
     </div>
     <div id="pctBox" class="row2" hidden style="grid-template-columns:1fr"><input class="num" id="pct" type="number" min="1" max="400" value="50" inputmode="numeric" aria-label="縮放百分比"></div>
     <div id="whBox" class="row2" hidden>
@@ -172,13 +176,13 @@ input[type=range]{width:100%;accent-color:var(--navy)}
 
   // ---- 讀取設定（並記住在這台電腦）----
   const KEY = 'imgconv.v1';
-  const ids = ['plat', 'mode', 'longSel', 'longNum', 'pct', 'w', 'h', 'q', 'kb', 'bg', 'nameMode'];
+  const ids = ['plat', 'enh', 'mode', 'longSel', 'longNum', 'pct', 'w', 'h', 'q', 'kb', 'bg', 'nameMode'];
   function opts() {
     const bill = !!BOXES[$('mode').value];               // 放進 Excel 掃描框的模式（帳單、出勤異常表）固定輸出白底 JPG
     const fmt = bill ? 'image/jpeg' : document.querySelector('input[name=fmt]:checked').value;
     return { fmt, mode: $('mode').value, long: $('longSel').value === 'custom' ? +$('longNum').value : +$('longSel').value,
       pct: +$('pct').value, w: +$('w').value, h: +$('h').value, q: +$('q').value / 100,
-      plat: $('plat').value, kb: bill ? 0 : (+$('kb').value || 0), bg: bill ? '#ffffff' : $('bg').value, nameMode: $('nameMode').value };
+      plat: $('plat').value, enh: bill && $('enh').value === '1', kb: bill ? 0 : (+$('kb').value || 0), bg: bill ? '#ffffff' : $('bg').value, nameMode: $('nameMode').value };
   }
   function save() {
     try { const o = { fmt: opts().fmt }; ids.forEach(i => o[i] = $(i).value); localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
@@ -284,6 +288,36 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     const app0 = new Uint8Array([0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 1, dpi >> 8, dpi & 255, dpi >> 8, dpi & 255, 0, 0]);
     return new Blob([b.slice(0, 2), app0, b.slice(2)], { type: 'image/jpeg' });
   }
+  // 文件加強：只看單據範圍算出「紙的顏色」和「字的顏色」，把紙拉成白、字拉成深色，再稍微銳利化
+  // （原稿太模糊、對不到焦的沒辦法完全救回，但灰灰的、偏黃的、字太淡的掃描檔會清楚很多）
+  function enhance(g, t) {
+    const x = Math.max(0, Math.floor(t.dx)), y = Math.max(0, Math.floor(t.dy));
+    const w = Math.min(g.canvas.width - x, Math.ceil(t.dw)), h = Math.min(g.canvas.height - y, Math.ceil(t.dh));
+    if (w < 3 || h < 3) return;
+    const img = g.getImageData(x, y, w, h), d = img.data, n = w * h;
+    // 每個顏色各自找「紙」和「字」的位置，紙偏黃、偏灰都會拉回純白
+    const H = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+    for (let i = 0; i < n * 4; i += 4) { H[0][d[i]]++; H[1][d[i + 1]]++; H[2][d[i + 2]]++; }
+    const pct = (h, p) => { let c = 0, k = 0; const lim = n * p; for (; k < 256; k++) { c += h[k]; if (c >= lim) break; } return k; };
+    const luts = H.map(h => {
+      const bp = pct(h, 0.01), wp = Math.max(bp + 40, pct(h, 0.55));   // 1% 最深＝字，55% 附近＝紙
+      const lut = new Uint8Array(256);
+      for (let v = 0; v < 256; v++) lut[v] = Math.max(0, Math.min(255, Math.round((v - bp) * 255 / (wp - bp))));
+      return lut;
+    });
+    for (let i = 0; i < n * 4; i += 4) { d[i] = luts[0][d[i]]; d[i + 1] = luts[1][d[i + 1]]; d[i + 2] = luts[2][d[i + 2]]; }
+    // 銳利化（反銳利遮罩）：原圖 + 0.6 ×（原圖 − 周圍 3×3 平均）
+    const src = new Uint8ClampedArray(d), a = 0.6;
+    for (let yy = 1; yy < h - 1; yy++) for (let xx = 1; xx < w - 1; xx++) {
+      const p = (yy * w + xx) * 4;
+      for (let c = 0; c < 3; c++) {
+        const s = src[p - w * 4 - 4 + c] + src[p - w * 4 + c] + src[p - w * 4 + 4 + c] + src[p - 4 + c] + src[p + c] + src[p + 4 + c]
+                + src[p + w * 4 - 4 + c] + src[p + w * 4 + c] + src[p + w * 4 + 4 + c];
+        d[p + c] = src[p + c] + a * (src[p + c] - s / 9);
+      }
+    }
+    g.putImageData(img, x, y);
+  }
   const toBlob = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('enc')), type, q));
   async function convert(file, o) {
     const src = await decode(file);
@@ -303,6 +337,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     }
     g.drawImage(s0, sx, sy, sw, sh, t.dx, t.dy, t.dw, t.dh);
     if (src.close) src.close();
+    if (o.enh) enhance(g, t);
     // 放進 Excel 掃描框的模式：固定輸出 JPG、畫質 85（字一樣清楚，檔案比 PNG 小一半以上）
     const q = BOXES[o.mode] ? 0.85 : o.q;
     let blob = await toBlob(cv, o.fmt, q);
