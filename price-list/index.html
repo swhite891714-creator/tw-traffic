@@ -2393,7 +2393,7 @@ function navDragEnd(cancel) {
   if (cancel || d.to === null) { renderNav(); return; }
   const P = doc.pages, from = d.from, to = d.to > from ? d.to - 1 : d.to;   // 拿走自己後，後面的位置往前一格
   if (to === from) { renderNav(); return; }
-  const [p] = P.splice(from, 1); P.splice(to, 0, p);
+  const p = P[from]; moveKeepSec([p.id], () => { P.splice(from, 1); P.splice(to, 0, p); });
   changed(true); renderEditor(); renderNav();
   toast(`已把「${isSolo(p) ? soloName(p) : (p.model || '產品')}」移到第 ${to + 1} 個`);
   setTimeout(() => flashPreview(p.id), 150);
@@ -3156,13 +3156,15 @@ function orgHTML() {
   h += slot(-1, '在最前面開新的一頁');
   sheets.forEach((sh, k) => {
     const items = sh.kind === 'list' ? [sh.idx] : sh.items, f = doc.pages[items[0]];
-    const forced = sh.kind !== 'list' && f.newPage;
+    const forced = sh.kind !== 'list' && f.newPage, secB = secBreakOf(k);
     const no = k + 1, ov = pageOvOf(no), hasOv = !!(ov.img || ov.txt || ov.st || ov.bg !== undefined);
     h += `<div class="opage"><div class="ohd"><b>第 ${k + 1} 頁</b><span class="cnt">${items.length} 個</span>
       <button class="btn sm${hasOv ? ' on' : ''}" data-act="povOpen" data-no="${no}" title="這一頁要不要放 LOGO／文字標題">${hasOv ? '★ 這頁已自訂' : '這頁的標題／背景'}</button>
       ${forced ? `<button class="btn sm" data-act="unforce" data-i="${items[0]}" title="取消後，這頁的產品會往前一頁遞補">手動換頁 ✕</button>` : ''}
+      ${secB ? `<button class="btn sm" data-act="joinPrev" data-k="${k}" title="這頁是因為系列標題才換頁的；按下後會接到前一頁，放得下就排在一起">⤒ 接到前一頁</button>` : ''}
       ${n ? `<button class="btn main sm" data-act="moveTo" data-v="p:${k}">放到這頁</button>` : ''}</div>
       ${povPanel === no ? povHTML(no) : ''}
+      ${secB ? `<div class="oshort">因為系列標題「${esc(secB.section.trim())}」所以從新的一頁開始</div>` : ''}
       <div class="ochips">${items.map(chip).join('')}</div>
       ${sh.nextShort ? `<div class="oshort">下一個產品還差 ${sh.nextShort}px 放不進這頁</div>` : ''}</div>`;
     h += slot(k, `在第 ${k + 1} 頁後面開新的一頁`);
@@ -3265,6 +3267,47 @@ function decorateSecs() {
     sec.dataset.sk = k; sec.classList.toggle('closed', !secOpen(k));
   });
 }
+// ===== 系列標題跟著「那一組」走 =====
+// 系列標題存在該組第一個產品身上（section）。產品換位置時，標題要留給那一組新的第一個產品，
+// 不能黏在原本的產品上，不然它排到中間時會硬換一頁，前一頁有空位也放不進去。
+// ids：被移動的產品；act：實際改順序的動作；into：指定加入哪個產品所在的那一組（「放到這頁」用）
+function moveKeepSec(ids, act, into) {
+  const grp = new Map(), mv = new Set(ids); let g = { t: '' };
+  doc.pages.forEach(p => { if ((p.section || '').trim()) g = { t: p.section.trim() }; grp.set(p.id, g); });
+  // 整組一起移動（沒有人留在原地）：標題跟著走
+  const stay = new Set(doc.pages.filter(p => !mv.has(p.id)).map(p => grp.get(p.id)));
+  const target = into ? grp.get(into) : null;
+  act();
+  const P = doc.pages, near = (i, d) => { for (let k = i + d; P[k]; k += d) if (!mv.has(P[k].id)) return grp.get(P[k].id); return null; };
+  P.map((p, i) => {
+    if (!mv.has(p.id) || !grp.has(p.id)) return null;
+    if (target) return [p.id, target];
+    const own = grp.get(p.id), a = near(i, -1), b = near(i, 1);
+    return [p.id, !stay.has(own) || own === a || own === b ? own : (a || b || own)];   // 移進別組中間：變成那一組的產品
+  }).filter(Boolean).forEach(([id, q]) => grp.set(id, q));
+  let last = null;
+  P.forEach(p => {
+    const q = grp.get(p.id); if (!q) return;
+    if (!q.t) { p.section = ''; return; }
+    p.section = q === last ? '' : q.t; last = q;
+  });
+}
+// 這一頁是不是因為系列標題才換頁的：傳回帶標題的產品（標題可能在前面隱藏的產品身上）
+function secBreakOf(k) {
+  const sh = sheets[k]; if (!k || !sh || sh.kind === 'list' || sheets[k - 1].kind === 'list') return null;
+  for (let i = sh.items[0]; i >= 0; i--) { const p = doc.pages[i]; if (i !== sh.items[0] && !p.hidden) return null; if ((p.section || '').trim()) return p; }
+  return null;
+}
+// 把這一組接到前一頁：前一組沒有自己的標題時，標題往前交給那一組；有的話就併進前一組
+function joinPrevSec(k) {
+  const h = secBreakOf(k); if (!h) return;
+  const P = doc.pages, t = h.section.trim(); let i = P.indexOf(h) - 1;
+  h.section = ''; P[sheets[k].items[0]].newPage = false; h.newPage = false;
+  while (i > 0 && !(P[i].section || '').trim()) i--;
+  const had = P[i] && (P[i].section || '').trim();
+  if (P[i] && !had) P[i].section = t;
+  toast(had ? `已接到前一頁，併入「${had}」系列` : `已接到前一頁，系列標題「${t}」移到這組最前面`);
+}
 function moveSelected(target) {
   const P = doc.pages, moving = P.filter(p => selIds.has(p.id));
   if (!moving.length) return;
@@ -3277,13 +3320,14 @@ function moveSelected(target) {
   else if (sh) { const first = (sh.kind === 'list' ? sh.idx : sh.items[0]); for (let i = first - 1; i >= 0; i--) if (!selIds.has(P[i].id)) { anchor = P[i].id; break; } }
   const rest = P.filter(p => !selIds.has(p.id));
   const at = anchor ? rest.findIndex(p => p.id === anchor) + 1 : 0;
+  const into = kind === 'p' && sh ? sheetIds(sh)[0] : null;
   moving.forEach(p => { p.newPage = false; });
   if (kind === 'n') {
     moving[0].newPage = true;                              // 新的一頁從第一個移過去的產品開始；後面的產品放得下會自動遞補進來
     if (k === -1 && rest[0] && !isSolo(rest[0])) rest[0].newPage = true;   // 放最前面：原本的第一頁還是自己一頁
   }
   rest.splice(at, 0, ...moving);
-  doc.pages.splice(0, doc.pages.length, ...rest);
+  moveKeepSec(moving.map(p => p.id), () => doc.pages.splice(0, doc.pages.length, ...rest), into);
   selIds.clear();
   toast(kind === 'n' ? (k === -1 ? '已移到最前面的新一頁' : `已開新的一頁，放在第 ${k + 1} 頁後面`) : `已移到第 ${k + 1} 頁；放不下的會自動排到下一頁`);
 }
@@ -3666,6 +3710,7 @@ $('#ed').addEventListener('click', e => {
     case 'selClear': selIds.clear(); renderOrg(); return;
     case 'moveTo': moveSelected(b.dataset.v); break;
     case 'unforce': P[i].newPage = false; break;
+    case 'joinPrev': joinPrevSec(+b.dataset.k); break;
     case 'povOpen': { const no = +b.dataset.no; povPanel = povPanel === no ? 0 : no; renderOrg(); return; }
     case 'pov': {
       const T = doc.titleStyle, no = +b.dataset.no, o = ovFor(no), v = b.dataset.v;
@@ -3705,10 +3750,10 @@ $('#ed').addEventListener('click', e => {
       if (P[i].hidden) { delete P[i].hidden; toast('已取消隱藏，這個產品會出現在預覽和輸出裡'); }
       else { P[i].hidden = true; toast('已隱藏：資料都留著，預覽、PDF、匯出圖片都不會出現'); }
       break;
-    case 'up': swap(P, i, i - 1); break;
-    case 'down': swap(P, i, i + 1); break;
-    case 'dupPage': { const c = JSON.parse(JSON.stringify(P[i])); c.id = uid(); P.splice(i + 1, 0, c); break; }
-    case 'delPage': if (!confirmTwice(b, 'p' + P[i].id)) return; P.splice(i, 1); if (!P.length) P.push(blankSingle()); break;
+    case 'up': moveKeepSec([P[i].id], () => swap(P, i, i - 1)); break;
+    case 'down': moveKeepSec([P[i].id], () => swap(P, i, i + 1)); break;
+    case 'dupPage': { const c = JSON.parse(JSON.stringify(P[i])); c.id = uid(); c.section = ''; c.newPage = false; P.splice(i + 1, 0, c); break; }   // 複本不帶系列標題和換頁，才不會多換一頁
+    case 'delPage': if (!confirmTwice(b, 'p' + P[i].id)) return; moveKeepSec([], () => P.splice(i, 1)); if (!P.length) P.push(blankSingle()); break;
     case 'addSingle': { const np = blankSingle(); P.push(np); setSec('p:' + np.id, true); break; }   // 新增的產品自動展開
     case 'addList': { const np = blankListPage(); P.push(np); setSec('p:' + np.id, true); break; }
     case 'addFree': { const np = blankFreePage(); P.push(np); setSec('p:' + np.id, true); break; }
