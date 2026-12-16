@@ -265,10 +265,11 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   }
   // 帳單歸檔 Excel（水費、電費、瓦斯費等共用同一種掃描框）掃描框（單位：點）：插圖格在框的正中間，w＝插圖格寬、cx＝其中心（Windows／Mac 欄寬換算不同）
   // box＝整個框高 409.6；插圖格在框頂下方 6 點，所以框的垂直中心在插圖格內 198.8 點處
-  // 出勤異常表（橫式）：插圖格是整列 A:K（Windows 834 點、Mac 實測 764 點），框高 426＝6＋420，dpi 150 讓檔案不會太大
+  // 出勤異常表（橫式）：插圖格是整列 A:K（Windows 834 點、Mac 實測 764 點），框高 426＝6＋420
+  // dpi 都用 300：在 Excel 放大看文字才不會糊（150 太低，放大就模糊）
   const BOXES = {
     bill: { win: { w: 307.5, cx: 153.75 }, mac: { w: 278, cx: 139 }, box: 409.6, cy: 198.8, dpi: 300 },
-    att:  { win: { w: 834, cx: 417 },      mac: { w: 764, cx: 382 }, box: 426,   cy: 207,   dpi: 150 },
+    att:  { win: { w: 834, cx: 417 },      mac: { w: 764, cx: 382 }, box: 426,   cy: 207,   dpi: 300 },
   };
 
   // 把 JPG 檔頭的解析度改成指定 dpi，Excel 插入時就會用正確的實際大小
@@ -290,10 +291,21 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     const cv = document.createElement('canvas'); cv.width = t.w; cv.height = t.h;
     const g = cv.getContext('2d');
     if (o.fmt === 'image/jpeg') { g.fillStyle = o.bg; g.fillRect(0, 0, t.w, t.h); }   // 透明處補色
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(src, t.sx, t.sy, t.sw, t.sh, t.dx, t.dy, t.dw, t.dh);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    // 一次縮太多（例如掃描檔縮到 1/3）文字會糊、出現鋸齒（Safari 尤其明顯）
+    // → 先每次縮一半、逐步縮到接近目標大小，最後一步再畫上去，文字比較清楚
+    let s0 = src, sx = t.sx, sy = t.sy, sw = t.sw, sh = t.sh;
+    while (sw / 2 >= t.dw && sh / 2 >= t.dh) {
+      const c = document.createElement('canvas'); c.width = Math.round(sw / 2); c.height = Math.round(sh / 2);
+      const cg = c.getContext('2d'); cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = 'high';
+      cg.drawImage(s0, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      s0 = c; sx = 0; sy = 0; sw = c.width; sh = c.height;
+    }
+    g.drawImage(s0, sx, sy, sw, sh, t.dx, t.dy, t.dw, t.dh);
     if (src.close) src.close();
-    let blob = await toBlob(cv, o.fmt, o.q);
+    // 放進 Excel 掃描框的模式：單據要看得清楚字，畫質至少 92
+    const q = BOXES[o.mode] ? Math.max(o.q, 0.92) : o.q;
+    let blob = await toBlob(cv, o.fmt, q);
     if (BOXES[o.mode]) return { blob: await setDpi(blob, BOXES[o.mode].dpi), w: t.w, h: t.h };
     if (o.fmt === 'image/webp' && blob.type !== 'image/webp') throw new Error('這個瀏覽器不支援輸出 WebP，請改選 JPG');
     // 有檔案大小上限：逐步調低畫質直到符合（最低 0.3）
