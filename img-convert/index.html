@@ -94,6 +94,10 @@ input[type=range]{width:100%;accent-color:var(--navy)}
         <option value="1">文件加強：底色變白、字加深（不銳利化，建議）</option>
         <option value="2">文件加強＋輕微銳利化（字很糊時才用）</option>
       </select>
+      <select id="pad" aria-label="輸出方式">
+        <option value="excel">輸出給 Excel 框用：插入後自動置中（圖檔左上的空白是用來置中的）</option>
+        <option value="tight">只輸出單據本身：裁到剛好、不留空白（給其他用途）</option>
+      </select>
       <select id="fix" aria-label="自動擺正與裁白邊">
         <option value="1">自動擺正、裁掉白邊、一頁有好幾張單據自動分開（建議）</option>
         <option value="3">自動擺正、裁掉白邊（一頁當一張，不分開）</option>
@@ -182,13 +186,13 @@ input[type=range]{width:100%;accent-color:var(--navy)}
 
   // ---- 讀取設定（並記住在這台電腦）----
   const KEY = 'imgconv.v1';
-  const ids = ['plat', 'enh', 'fix', 'mode', 'longSel', 'longNum', 'pct', 'w', 'h', 'q', 'kb', 'bg', 'nameMode'];
+  const ids = ['plat', 'pad', 'enh', 'fix', 'mode', 'longSel', 'longNum', 'pct', 'w', 'h', 'q', 'kb', 'bg', 'nameMode'];
   function opts() {
     const bill = !!BOXES[$('mode').value];               // 放進 Excel 掃描框的模式（帳單、出勤異常表）固定輸出白底 JPG
     const fmt = bill ? 'image/jpeg' : document.querySelector('input[name=fmt]:checked').value;
     return { fmt, mode: $('mode').value, long: $('longSel').value === 'custom' ? +$('longNum').value : +$('longSel').value,
       pct: +$('pct').value, w: +$('w').value, h: +$('h').value, q: +$('q').value / 100,
-      plat: $('plat').value, enh: bill ? +$('enh').value : 0, fix: bill && $('fix').value !== '0', split: bill && $('fix').value === '1', kb: bill ? 0 : (+$('kb').value || 0), bg: bill ? '#ffffff' : $('bg').value, nameMode: $('nameMode').value };
+      plat: $('plat').value, enh: bill ? +$('enh').value : 0, tight: bill && $('pad').value === 'tight', fix: bill && $('fix').value !== '0', split: bill && $('fix').value === '1', kb: bill ? 0 : (+$('kb').value || 0), bg: bill ? '#ffffff' : $('bg').value, nameMode: $('nameMode').value };
   }
   function save() {
     try { const o = { fmt: opts().fmt }; ids.forEach(i => o[i] = $(i).value); localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
@@ -266,6 +270,8 @@ input[type=range]{width:100%;accent-color:var(--navy)}
       const half = Math.min(g.cx, g.w - g.cx) - padX;            // 左右可用的一半寬度
       const k = Math.min((half * 2) / w0, (BOX.box - m * 2) / h0);
       const dw = w0 * k, dh = h0 * k, s = BOX.dpi / 72;          // 點 → 像素
+      if (o.tight)                                               // 只要單據本身：不加置中用的空白，尺寸、解析度一樣
+        return { w: Math.round(dw * s), h: Math.round(dh * s), sx: 0, sy: 0, sw: w0, sh: h0, dx: 0, dy: 0, dw: Math.round(dw * s), dh: Math.round(dh * s) };
       const x0 = g.cx - dw / 2, y0 = BOX.cy - dh / 2;            // 帳單左上角（從插圖格左上角算）
       return { w: Math.round((x0 + dw + edge) * s), h: Math.round((y0 + dh + edge) * s), sx: 0, sy: 0, sw: w0, sh: h0,
                dx: x0 * s, dy: y0 * s, dw: dw * s, dh: dh * s };
