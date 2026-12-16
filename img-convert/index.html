@@ -276,8 +276,10 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   // 出勤異常表（橫式）：插圖格是整列 A:K（Windows 834 點、Mac 實測 764 點），框高 426＝6＋420
   // dpi 都用 300：在 Excel 放大看文字才不會糊（150 太低，放大就模糊）
   const BOXES = {
-    bill: { win: { w: 307.5, cx: 153.75 }, mac: { w: 278, cx: 139 }, box: 409.6, cy: 198.8, dpi: 300 },
-    att:  { win: { w: 834, cx: 417 },      mac: { w: 764, cx: 382 }, box: 426,   cy: 207,   dpi: 300 },
+    // 放大後的框（2026/12）：插圖格都是整列 A:K（Windows 834 點、Mac 實測 764 點）
+    // 帳單直式框高 646＝6＋640；出勤異常表橫式框高 476＝6＋470；cy＝放圖列中心（往上 3 點）
+    bill: { win: { w: 834, cx: 417 }, mac: { w: 764, cx: 382 }, box: 646, cy: 317, dpi: 300 },
+    att:  { win: { w: 834, cx: 417 }, mac: { w: 764, cx: 382 }, box: 476, cy: 232, dpi: 300 },
   };
 
   // 把 JPG 檔頭的解析度改成指定 dpi，Excel 插入時就會用正確的實際大小
