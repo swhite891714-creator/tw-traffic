@@ -95,7 +95,8 @@ input[type=range]{width:100%;accent-color:var(--navy)}
         <option value="2">文件加強＋輕微銳利化（字很糊時才用）</option>
       </select>
       <select id="fix" aria-label="自動擺正與裁白邊">
-        <option value="1">自動擺正歪掉的單據、裁掉多餘白邊（建議）</option>
+        <option value="1">自動擺正、裁掉白邊、一頁有好幾張單據自動分開（建議）</option>
+        <option value="3">自動擺正、裁掉白邊（一頁當一張，不分開）</option>
         <option value="0">不擺正、不裁邊（照原圖）</option>
       </select>
     </div>
@@ -187,7 +188,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     const fmt = bill ? 'image/jpeg' : document.querySelector('input[name=fmt]:checked').value;
     return { fmt, mode: $('mode').value, long: $('longSel').value === 'custom' ? +$('longNum').value : +$('longSel').value,
       pct: +$('pct').value, w: +$('w').value, h: +$('h').value, q: +$('q').value / 100,
-      plat: $('plat').value, enh: bill ? +$('enh').value : 0, fix: bill && $('fix').value !== '0', kb: bill ? 0 : (+$('kb').value || 0), bg: bill ? '#ffffff' : $('bg').value, nameMode: $('nameMode').value };
+      plat: $('plat').value, enh: bill ? +$('enh').value : 0, fix: bill && $('fix').value !== '0', split: bill && $('fix').value === '1', kb: bill ? 0 : (+$('kb').value || 0), bg: bill ? '#ffffff' : $('bg').value, nameMode: $('nameMode').value };
   }
   function save() {
     try { const o = { fmt: opts().fmt }; ids.forEach(i => o[i] = $(i).value); localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
@@ -229,13 +230,19 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     });
     return heicLib;
   }
+  // 讀圖後一律先畫到畫布上：寬高以「實際畫出來的樣子」為準
+  // （有些瀏覽器的 createImageBitmap 回報的寬高沒照手機方向資訊轉，直式 A4 會被畫進橫的框裡變扁）
   async function bitmap(blob) {
-    try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
-    catch (e) {
-      const url = URL.createObjectURL(blob);
-      try { const img = new Image(); img.src = url; await img.decode(); return img; }
-      finally { URL.revokeObjectURL(url); }
-    }
+    let im;
+    const url = URL.createObjectURL(blob);
+    try { im = new Image(); im.src = url; await im.decode(); }
+    catch (e) { im = await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
+    finally { URL.revokeObjectURL(url); }
+    const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(im, 0, 0, w, h);
+    if (im.close) im.close();
+    return c;
   }
   async function decode(file) {
     try { return await bitmap(file); }
@@ -331,7 +338,7 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   // 自動擺正＋裁白邊：
   //  1. 縮小成灰階找出「字」的深色點，試 −10°～+10° 哪個角度讓字排成最整齊的橫列 → 那就是歪掉的角度，轉回來
   //  2. 找出單據內容（非白色）的範圍，把四周多餘的白邊裁掉，放進框裡內容就會比較大
-  function fixDoc(src) {
+  function fixDoc(src, split) {
     const W = src.width, H = src.height, k = Math.min(1, 1000 / Math.max(W, H));
     const sw = Math.max(1, Math.round(W * k)), sh = Math.max(1, Math.round(H * k));
     const c = document.createElement('canvas'); c.width = sw; c.height = sh;
@@ -366,28 +373,47 @@ input[type=range]{width:100%;accent-color:var(--navy)}
       rg.imageSmoothingQuality = 'high'; rg.translate(IW / 2, IH / 2); rg.rotate(-ang); rg.drawImage(src, -W / 2, -H / 2);
       img = r;
     }
-    // 裁白邊：用縮小圖找內容範圍（比紙色深一點的就算內容），四周留 2%
+    // 裁白邊／分張：用縮小圖找內容（比紙色深一點的就算），整列都沒內容的「空白帶」夠高就當作兩張單據的分界
     const k2 = Math.min(1, 1000 / Math.max(IW, IH)), tw = Math.max(1, Math.round(IW * k2)), thh = Math.max(1, Math.round(IH * k2));
     const t = document.createElement('canvas'); t.width = tw; t.height = thh;
     const tg = t.getContext('2d'); tg.fillStyle = '#fff'; tg.fillRect(0, 0, tw, thh); tg.drawImage(img, 0, 0, tw, thh);
     const td = tg.getImageData(0, 0, tw, thh).data, h2 = new Uint32Array(256);
     for (let i = 0; i < td.length; i += 4) h2[(td[i] * 299 + td[i + 1] * 587 + td[i + 2] * 114) / 1000 | 0]++;
     let a2 = 0, paper = 255; for (let v = 255; v >= 0; v--) { a2 += h2[v]; if (a2 > tw * thh * 0.4) { paper = v; break; } }
-    const lim = paper - 35, colN = new Uint32Array(tw), rowN = new Uint32Array(thh);
+    const lim = paper - 35, ink = new Uint8Array(tw * thh), rowN = new Uint32Array(thh);
     for (let y = 0; y < thh; y++) for (let x = 0; x < tw; x++) {
-      const i = (y * tw + x) * 4; if (((td[i] * 299 + td[i + 1] * 587 + td[i + 2] * 114) / 1000) < lim) { colN[x]++; rowN[y]++; }
+      const i = (y * tw + x) * 4; if (((td[i] * 299 + td[i + 1] * 587 + td[i + 2] * 114) / 1000) < lim) { ink[y * tw + x] = 1; rowN[y]++; }
     }
-    const edge = (arr, n) => { let a = 0, b = arr.length - 1; while (a < b && arr[a] <= n) a++; while (b > a && arr[b] <= n) b--; return [a, b]; };
-    const [x0, x1] = edge(colN, 1), [y0, y1] = edge(rowN, 1);
-    if (x1 - x0 < tw * 0.2 || y1 - y0 < thh * 0.2) return img;          // 找不到明確內容就不裁
-    const pad = Math.round(Math.max(tw, thh) * 0.02);
-    const cx0 = Math.max(0, (x0 - pad) / k2), cy0 = Math.max(0, (y0 - pad) / k2);
-    const cx1 = Math.min(IW, (x1 + 1 + pad) / k2), cy1 = Math.min(IH, (y1 + 1 + pad) / k2);
-    if ((cx1 - cx0) > IW * 0.97 && (cy1 - cy0) > IH * 0.97) return img;  // 幾乎沒有白邊就不用裁
-    const o = document.createElement('canvas'); o.width = Math.round(cx1 - cx0); o.height = Math.round(cy1 - cy0);
-    const og = o.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, o.width, o.height);
-    og.drawImage(img, cx0, cy0, cx1 - cx0, cy1 - cy0, 0, 0, o.width, o.height);
-    return o;
+    // 找出有內容的區段（中間空白超過頁高 4% 才算分界；每段至少頁高 12%，太小的當雜點忽略）
+    const segs = []; let y = 0;
+    const blankRow = yy => rowN[yy] <= Math.max(1, tw * 0.002);
+    while (y < thh) {
+      while (y < thh && blankRow(y)) y++;
+      if (y >= thh) break;
+      let s0 = y, gap = 0, last = y;
+      while (y < thh) {
+        if (blankRow(y)) { gap++; if (gap > thh * 0.04) break; } else { gap = 0; last = y; }
+        y++;
+      }
+      segs.push([s0, last]);
+    }
+    let parts = segs.filter(([a, b]) => b - a >= thh * 0.12);
+    if (!parts.length) return [img];                                     // 找不到明確內容就照原圖
+    if (!split) parts = [[parts[0][0], parts[parts.length - 1][1]]];      // 不分張：從第一段到最後一段當一張
+    const pad = Math.round(Math.max(tw, thh) * 0.02), out = [];
+    for (const [ya, yb] of parts) {
+      let xa = tw, xb = -1;                                               // 這一段的左右範圍
+      for (let yy = ya; yy <= yb; yy++) for (let x = 0; x < tw; x++) if (ink[yy * tw + x]) { if (x < xa) xa = x; if (x > xb) xb = x; }
+      if (xb - xa < tw * 0.1) continue;
+      const cx0 = Math.max(0, (xa - pad) / k2), cy0 = Math.max(0, (ya - pad) / k2);
+      const cx1 = Math.min(IW, (xb + 1 + pad) / k2), cy1 = Math.min(IH, (yb + 1 + pad) / k2);
+      if (parts.length === 1 && (cx1 - cx0) > IW * 0.97 && (cy1 - cy0) > IH * 0.97) return [img];   // 幾乎沒有白邊就不用裁
+      const o = document.createElement('canvas'); o.width = Math.round(cx1 - cx0); o.height = Math.round(cy1 - cy0);
+      const og = o.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, o.width, o.height);
+      og.drawImage(img, cx0, cy0, cx1 - cx0, cy1 - cy0, 0, 0, o.width, o.height);
+      out.push(o);
+    }
+    return out.length ? out : [img];
   }
   const toBlob = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('enc')), type, q));
   // ---- PDF：直接從 PDF 用高解析度畫出每一頁（不要先另存 JPG，另存的解析度通常很低才會糊）----
@@ -419,8 +445,13 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     return c;
   }
   async function convert(file, o, pageNo) {
-    let src = pageNo ? await pdfPage(file, pageNo) : await decode(file);
-    if (o.fix) src = fixDoc(src);
+    const src0 = pageNo ? await pdfPage(file, pageNo) : await decode(file);
+    const srcs = o.fix ? fixDoc(src0, o.split) : [src0];                // 一頁有好幾張單據時會分成好幾張
+    const res = [];
+    for (const src of srcs) res.push(await draw1(src, o));
+    return res;
+  }
+  async function draw1(src, o) {
     const t = target(src.width, src.height, o);
     const cv = document.createElement('canvas'); cv.width = t.w; cv.height = t.h;
     const g = cv.getContext('2d');
@@ -466,8 +497,8 @@ input[type=range]{width:100%;accent-color:var(--navy)}
     return { blob, w: t.w, h: t.h };
   }
 
-  function outName(file, o, w, h, page) {
-    const base = ((file.name || '貼上的圖片').replace(/\.[^.]+$/, '') || '圖片') + (page ? `_第${page}頁` : '');
+  function outName(file, o, w, h, page, part) {
+    const base = ((file.name || '貼上的圖片').replace(/\.[^.]+$/, '') || '圖片') + (page ? `_第${page}頁` : '') + (part ? `_${part}` : '');
     return base + (o.nameMode === 'suffix' ? `_${w}x${h}` : '') + '.' + EXT[o.fmt];
   }
   function uniq(list) {                                   // 同名檔案自動加 (2)(3)
@@ -477,6 +508,8 @@ input[type=range]{width:100%;accent-color:var(--navy)}
   }
 
   async function process(list) {
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].sub) { const x = items[i]; if (x.url) URL.revokeObjectURL(x.url); items.splice(i, 1); }
+    list = list.filter(x => !x.sub);
     const my = ++job, o = opts();
     list.forEach(x => x.pending = true); render();       // 標記為轉換中
     for (let i = 0; i < list.length; i++) {
@@ -485,10 +518,16 @@ input[type=range]{width:100%;accent-color:var(--navy)}
       msg(`轉換中 ${i + 1} / ${list.length}：${x.file.name || '貼上的圖片'}`);
       try {
         if (isPdf(x.file) && !x.page) throw new Error('pdf');   // PDF 沒讀到頁數（通常是網路問題）
-        const r = await convert(x.file, o, x.page);
+        const rs = await convert(x.file, o, x.page);
         if (my !== job) return;
         if (x.url) URL.revokeObjectURL(x.url);
-        Object.assign(x, { blob: r.blob, after: r.blob.size, w: r.w, h: r.h, url: URL.createObjectURL(r.blob), err: null, pending: false, name: outName(x.file, o, r.w, r.h, x.page) });
+        const multi = rs.length > 1;
+        const mk = (r, k) => ({ blob: r.blob, after: r.blob.size, w: r.w, h: r.h, url: URL.createObjectURL(r.blob), err: null, pending: false,
+                               name: outName(x.file, o, r.w, r.h, x.page, multi ? k + 1 : 0) });
+        Object.assign(x, mk(rs[0], 0));
+        // 同一頁分出來的第 2、3…張：放在這張後面（重新轉換時會先刪掉再重做）
+        const extra = rs.slice(1).map((r, k) => Object.assign({ file: x.file, page: x.page, before: 0, sub: true }, mk(r, k + 1)));
+        if (extra.length) items.splice(items.indexOf(x) + 1, 0, ...extra);
       } catch (e) {
         x.err = e.message === 'heic' ? '讀不到 HEIC：請確認網路連線，或在 iPhone「設定→相機→格式」改「最相容」'
           : e.message === 'pdf' ? '讀不到 PDF：請確認網路連線（PDF 轉換程式要從網路載入）'
