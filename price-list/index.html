@@ -3355,10 +3355,19 @@ function refreshLight() {
 // ===== 復原／重做：每次修改（停下來 0.6 秒）記一個步驟，最多 80 步 =====
 var hist = { past: [], future: [], cur: null, timer: 0, applying: false };
 const snapDoc = () => JSON.stringify(doc, (k, v) => k.startsWith('_') || k === 'updated' ? undefined : v);
+// 「跟上次儲存的內容一不一樣」的比對碼：不看欄位先後、時間戳記、PDF 畫質（只是下載選項）、沒打開的開關（false 跟沒設定一樣）
+const OFF_SAME = ['specFreeOn', 'specRaw', 'newPage', 'hidden'];
+const docKey = d => JSON.stringify(d || doc, (k, v) => k.startsWith('_') || k === 'updated' || k === 'pdfQuality' || (v === false && OFF_SAME.includes(k)) || (k === 'tplColor' && v === 'tpl') ? undefined
+  : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v);
+var savedKey = '';   // 上次儲存（或剛打開）時的比對碼；空的＝還不知道，有動作就當成有修改
+function markSaved(key) { savedKey = key || docKey(); }
+const isSameAsSaved = () => !!savedKey && docKey() === savedKey;
 function histReset() { hist.past = []; hist.future = []; hist.cur = snapDoc(); updateUndoUI(); }
 function histRecord() {
   clearTimeout(hist.timer); hist.timer = 0;
   if (hist.applying) return;
+  // 改了又改回原樣：不用儲存（儲存進行中先不判斷，等存完再比）
+  if (dirty && !saving && isSameAsSaved()) { dirty = false; lsSave(); updateSaveUI(); }
   const now = snapDoc(); if (now === hist.cur) return;
   if (hist.cur !== null) hist.past.push(hist.cur);
   if (hist.past.length > 80) hist.past.shift();
@@ -3371,7 +3380,7 @@ function histApply(dir) {
   to.push(hist.cur); hist.cur = from.pop();
   hist.applying = true;
   const keep = curId; doc = normalize(JSON.parse(hist.cur)); curId = keep;
-  dirty = true; lsSave(); renderAll(); updateSaveUI(); updateUndoUI();
+  dirty = !isSameAsSaved(); lsSave(); renderAll(); updateSaveUI(); updateUndoUI();   // 復原回到上次儲存的樣子＝不用儲存
   hist.applying = false;
   toast(dir < 0 ? '已復原上一步' : '已重做');
 }
@@ -3380,7 +3389,9 @@ function changed(rerenderEditor, delay) {
   doc.updated = Date.now();
   if (!hist.applying) { clearTimeout(hist.timer); hist.timer = setTimeout(histRecord, 600); const u = $('#bUndo'); if (u) u.disabled = false; }
   // 不自動儲存：只標記「有修改」，按「儲存」才存進資料庫
-  dirty = true; updateSaveUI();
+  // 內容真的跟上次儲存的不一樣才算修改（只是按到同一個選項、展開畫面不算）
+  if (!dirty) dirty = !isSameAsSaved();
+  updateSaveUI();
   // 本機草稿備份（整份內容很大，不要每打一個字就寫一次）
   clearTimeout(lsTimer); lsTimer = setTimeout(lsSave, 1200);
   if (rerenderEditor) {
@@ -3694,6 +3705,7 @@ function confirmTwice(btn, key) {
   armed.set(key, Date.now()); const old = btn.textContent; btn.textContent = '再按一次確認';
   setTimeout(() => { if (btn.isConnected) btn.textContent = old; }, 3000); return false;
 }
+const ONE_OF = ['ts', 'docset', 'blend', 'photoFade', 'blendPanel', 'pimgSize'];
 $('#ed').addEventListener('click', e => {
   // 點區塊標題列（不是按鈕或輸入框）＝展開／收合
   const hd = e.target.closest('#ed > .sec > h2');
@@ -3703,6 +3715,8 @@ $('#ed').addEventListener('click', e => {
   }
   const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT') return;
   const act = b.dataset.act, i = +b.dataset.i, j = +b.dataset.j, P = doc.pages;
+  // 單選的選項已經是選取狀態，再按一次＝沒有改變
+  if (b.classList.contains('on') && ONE_OF.includes(act) && b.dataset.v !== undefined) return;
   const swap = (a, x, y) => { [a[x], a[y]] = [a[y], a[x]]; };
   switch (act) {
     case 'newPage': P[i].newPage = !P[i].newPage; break;
@@ -3979,7 +3993,8 @@ $('#ed').addEventListener('click', e => {
       else delete p0.imgGap;
       break;
     }   // 自訂從目前的間距開始
-    case 'docset': if (['imgGap', 'imgFitSpec', 'pdfQuality', 'specAutoOrder', 'photoShadow', 'imgAlign'].includes(b.dataset.k)) { const before = imgGapPx(3); doc[b.dataset.k] = b.dataset.v; if (b.dataset.v === 'c' && doc.imgGapC === undefined) doc.imgGapC = String(before); } break;   // 自訂從目前的間距開始
+    case 'docset': if (b.dataset.k === 'pdfQuality') { doc.pdfQuality = b.dataset.v; changed(true); if (!dirty) quietSave(); return; }   // 只是下載選項：悄悄記住
+      if (['imgGap', 'imgFitSpec', 'pdfQuality', 'specAutoOrder', 'photoShadow', 'imgAlign'].includes(b.dataset.k)) { const before = imgGapPx(3); doc[b.dataset.k] = b.dataset.v; if (b.dataset.v === 'c' && doc.imgGapC === undefined) doc.imgGapC = String(before); } break;   // 自訂從目前的間距開始
     case 'imgCol': doc.imgCol = b.dataset.v; break;
     case 'imgRatio': doc.imgRatio = b.dataset.v;
       // 改成原比例：整份拉成負數的間距改回 2px（空白已經裁掉，再疊就會蓋到圖）
@@ -4319,20 +4334,26 @@ async function fitAll(force) {
   fitRun.busy = false;
   fitRun.msg = fail ? (lastErr ? sampleErrMsg(lastErr) : '') + ` 有 ${fail} 個產品沒有整理成功，先用自動合併顯示（資訊不會少）。` : `已用 Claude 依 ${n} 列整理好 ${fitRun.total} 個產品。`;
   // 系統自己整理出來的結果不算「你的修改」：你沒有未儲存的修改時，直接悄悄存好，關掉再開也不會問要不要救回
-  if (!wasDirty && !dirty) quietSave(); else changed(true);
+  if (!wasDirty && !dirty) quietSave(force); else changed(true);
 }
 // 悄悄儲存系統自動產生的內容（例如 Claude 濃縮的規格），不跳提示、不標成「有修改」
-async function quietSave() {
+async function quietSave(keep) {
+  // 沒存成時：不是你改的就不要求你儲存（下次打開會再自動整理）；keep＝你自己按的動作，要留著讓你存
+  const giveUp = () => { if (!dirty && !keep) { markSaved(); lsSave(); updateSaveUI(); } else changed(true); };
   doc.updated = Date.now();
   renderPreview(); renderEditor(); updateWarnings();
-  if (!db || !curId) { lsSave(); return; }
+  if (!db || !curId) { markSaved(); lsSave(); return; }
+  const id = curId;
   try {
-    const remote = await db.doc('lists/' + curId).get();
+    const remote = await db.doc('lists/' + id).get();
+    if (curId !== id) return;   // 已經切到別份
     const ru = remote.exists ? +(remote.data().updated || 0) : 0;
-    if ((remote.exists && baseUpdated && ru > baseUpdated + 1000) || dirty || saving) { changed(true); return; }   // 別處改過、或你正好開始修改：交給你按儲存
-    await db.doc('lists/' + curId).set(cleanDoc());
-    baseUpdated = doc.updated; savedAt = Date.now(); lsSave(); updateSaveUI();
-  } catch (e) { changed(true); }
+    if ((remote.exists && baseUpdated && ru > baseUpdated + 1000) || dirty || saving) { giveUp(); return; }   // 別處改過、或你正好開始修改：不蓋掉
+    const key = docKey(), at = doc.updated;
+    await db.doc('lists/' + id).set(cleanDoc());
+    if (curId !== id) return;
+    markSaved(key); baseUpdated = at; savedAt = Date.now(); lsSave(); updateSaveUI();
+  } catch (e) { if (curId === id) giveUp(); }
 }
 function updFitStat() {
   const el = document.querySelector('[data-fitstat]'); if (!el) return;
@@ -4481,7 +4502,7 @@ function cleanDoc() { return JSON.parse(JSON.stringify(doc, (k, v) => k.startsWi
 async function save() {
   if (saving) return false;
   if (tplTry) tplTry = null;   // 試套中按儲存＝保留
-  if (!db || !curId) { dirty = false; savedAt = Date.now(); lsSave(); updateSaveUI(); return true; }   // 沒有資料庫：存在這台裝置
+  if (!db || !curId) { markSaved(); dirty = false; savedAt = Date.now(); lsSave(); updateSaveUI(); return true; }   // 沒有資料庫：存在這台裝置
   if (document.activeElement && document.activeElement.blur && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) document.activeElement.blur();
   saving = true; updateSaveUI();
   try {
@@ -4497,11 +4518,13 @@ async function save() {
       saving = true; updateSaveUI();
     }
     doc.updated = Date.now();
+    const key = docKey(), at = doc.updated;
     await db.doc('lists/' + curId).set(cleanDoc());
-    baseUpdated = doc.updated; savedAt = Date.now(); dirty = false; saving = false;
+    markSaved(key); baseUpdated = at; savedAt = Date.now(); saving = false;
+    dirty = !isSameAsSaved();   // 儲存途中又改了東西：那部分還沒存進去，繼續提醒
     lsSave(); updateSaveUI(); refreshPickLabel();
-    toast('已儲存');
-    return true;
+    toast(dirty ? '已儲存，剛剛又改的部分請再按一次儲存' : '已儲存');
+    return !dirty;
   } catch (e) {
     saving = false; updateSaveUI();
     const st = $('#status'); st.classList.add('warn'); st.textContent = '儲存失敗，修改還在，請再按一次儲存';
@@ -4553,7 +4576,7 @@ async function openList(id) {
     if (s.exists) { tplTry = null; doc = normalize(JSON.parse(JSON.stringify(s.data()))); curId = id; baseUpdated = +(doc.updated || 0); savedAt = baseUpdated; dirty = false; lsSave(); histReset(); }
     setStatus('');
   } catch (e) { setStatus('讀取失敗'); toast('這份價格表暫時讀不到'); }
-  renderAll(); updateSaveUI(); fixOldTpl();
+  renderAll(); markSaved(); updateSaveUI(); fixOldTpl();
   setTimeout(() => fitAll(false), 500);   // 打開時：還沒照參考產品整理的，背景自動整理
 }
 function normalize(d) {
@@ -4606,7 +4629,7 @@ async function createList(base, asCopyOfUnsaved) {
   }
   doc = d; curId = id; baseUpdated = d.updated; savedAt = Date.now(); dirty = false; lsSave(); histReset();
   lists.unshift({ id, title: d.title, date: d.date });
-  renderAll(); updateSaveUI();
+  renderAll(); markSaved(); updateSaveUI();
   return true;
 }
 $('#pick').onchange = async e => {
@@ -4629,17 +4652,16 @@ $('#bDel').onclick = async () => {
 };
 
 function renderAll() { renderPick(); renderPreview(); renderEditor(); if (typeof hist !== 'undefined' && hist && hist.cur === null) histReset(); }
-// 比較兩份內容時忽略：時間戳記、系統自動產生的濃縮結果
-const docSig = d => JSON.stringify(d, (k, v) => (k === 'updated' || k === 'fit' || k === '_undo') ? undefined : v);
 function offerRestore(draft) {
   // 草稿跟已儲存的內容其實一樣（只差系統自動整理的部分）→ 不用問，直接清掉草稿
-  if (docSig(normalize(JSON.parse(JSON.stringify(draft.doc)))) === docSig(doc)) { dirty = false; lsSave(); updateSaveUI(); return; }
+  const noFit = d => { const c = JSON.parse(JSON.stringify(d)); (c.pages || []).forEach(p => { delete p.fit; }); return docKey(c); };
+  if (noFit(normalize(JSON.parse(JSON.stringify(draft.doc)))) === noFit(doc)) { dirty = false; lsSave(); updateSaveUI(); return; }
   const bar = $('#restoreBar');
   bar.innerHTML = `<span>找到上次 <b>${hhmm(draft.at || Date.now())}</b> 還沒儲存的修改，要救回來嗎？</span>
     <button class="btn main sm" id="rsYes">救回來</button><button class="btn sm" id="rsNo">不用，丟掉</button>`;
   bar.hidden = false;
   $('#rsYes').onclick = () => { doc = normalize(draft.doc); dirty = true; bar.hidden = true; renderAll(); lsSave(); updateSaveUI(); toast('已救回，記得按「儲存」'); fixOldTpl(); };
-  $('#rsNo').onclick = () => { bar.hidden = true; dirty = false; lsSave(); };
+  $('#rsNo').onclick = () => { bar.hidden = true; dirty = !isSameAsSaved(); lsSave(); updateSaveUI(); };
 }
 
 // ===== 導出 PDF =====
@@ -4718,7 +4740,7 @@ $('#pdfCancel').onclick = () => { $('#pdfPick').hidden = true; };
 $('#pdfPick').onclick = e => {
   if (e.target.id === 'pdfPick') { $('#pdfPick').hidden = true; return; }   // 點外面＝取消
   const b = e.target.closest('[data-q]'); if (!b) return;
-  doc.pdfQuality = b.dataset.q; $('#pdfPick').hidden = true; changed(false); makePdf();
+  doc.pdfQuality = b.dataset.q; $('#pdfPick').hidden = true; changed(false); if (!dirty) quietSave(); makePdf();   // 畫質只是下載選項：悄悄記住，不要求你儲存
 };
 async function makePdf() {
   const btn = $('#bPdf');
@@ -4817,7 +4839,7 @@ setStatus('連線中…');
       // 第一次使用：把這台裝置上的草稿（或空白表）存成第一份
       curId = uid(); await db.doc('lists/' + curId).set(cleanDoc());
       lists = [{ id: curId, title: doc.title, date: doc.date }];
-      baseUpdated = +(doc.updated || 0); savedAt = Date.now(); dirty = false; renderAll(); updateSaveUI();
+      baseUpdated = +(doc.updated || 0); savedAt = Date.now(); dirty = false; renderAll(); markSaved(); updateSaveUI();
     } else {
       const draft = saved && saved.doc && saved.dirty ? saved : null;
       const want = lists.find(l => l.id === curId) ? curId : lists[0].id;
