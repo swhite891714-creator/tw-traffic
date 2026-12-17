@@ -39,7 +39,12 @@ input.sm{font-size:18px;min-height:46px}
 input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
 .line{text-align:center;font-size:13px;color:var(--mute);margin-top:8px;line-height:1.5}
 .line b{color:var(--ink)}
-[data-mode=bucket] .p,[data-mode=people] .b,[data-mode=ton] .b,[data-mode=ton] .p,[data-mode=ton] .grid,[data-mode=bucket] .t,[data-mode=people] .t{display:none}
+[data-mode=bucket] .p,[data-mode=people] .b,[data-mode=ton] .b,[data-mode=ton] .p,[data-mode=ton] .grid,[data-mode=bucket] .t,[data-mode=people] .t,[data-mode=height] .t{display:none}
+[data-mode=height] .b,[data-mode=height] .p,[data-mode=height] .grid{display:none}
+[data-mode=bucket] .h,[data-mode=people] .h,[data-mode=ton] .h{display:none}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.warn{color:var(--o);font-weight:700}
+@media(max-width:430px){.seg{display:grid;grid-template-columns:1fr 1fr}}
 .tonbox{border-radius:16px;padding:16px;background:var(--g2)}
 .tonbox h2{margin:0 0 6px;font-size:17px;color:var(--g)}
 .seg button{padding:0 6px}
@@ -54,6 +59,7 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}.toast.on{opacity:1}
 .set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
 .set .full{grid-column:1/-1}
+.ratio{text-align:center;font-size:14px;font-weight:700;color:var(--g);background:var(--g2);border-radius:12px;padding:8px}
 .note{font-size:13px;color:var(--mute);margin-top:12px;line-height:1.7}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--o2);color:var(--o);font-weight:700;margin-left:6px;vertical-align:middle}
 @media(max-width:400px){.grid{gap:10px}.box{padding:12px}}
@@ -62,12 +68,23 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
 <body>
 <main id="m" data-mode="bucket">
   <h1>廚餘天數計算<span class="tag">預覽版</span></h1>
-  <p class="sub">填平日、假日各幾天算出總共幾桶、幾噸；也可以把噸數換算成桶數</p>
+  <p class="sub">填平日、假日各幾天算出總共幾桶、幾噸；也可以噸數換桶、量桶子高度估重量</p>
   <div class="card">
     <div class="seg" role="group" aria-label="計算方式">
       <button type="button" data-mode="bucket" aria-pressed="true">每天桶數</button>
       <button type="button" data-mode="people" aria-pressed="false">使用人數</button>
       <button type="button" data-mode="ton" aria-pressed="false">噸數換桶</button>
+      <button type="button" data-mode="height" aria-pressed="false">量高度</button>
+    </div>
+
+    <div class="tonbox h">
+      <h2>量桶子高度估重量</h2>
+      <label for="hh">目前廚餘高度（公分）</label><input id="hh" type="number" min="0" step="any" inputmode="decimal" placeholder="0">
+      <div class="hrow">
+        <div><label for="hfull">另外還有幾個滿桶</label><input id="hfull" class="sm" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+        <div><label for="hH">桶子總高度（公分）</label><input id="hH" class="sm" type="number" min="1" step="any" inputmode="decimal"></div>
+      </div>
+      <div class="line" id="hl"></div>
     </div>
 
     <div class="tonbox t">
@@ -105,9 +122,11 @@ input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
       <div class="p full"><label for="pl">每人每天產生廚餘（公升）</label><input id="pl" class="sm" type="number" min="0" step="0.01" inputmode="decimal"></div>
       <div><label for="bl">一桶幾公升</label><input id="bl" class="sm" type="number" min="1" inputmode="numeric"></div>
       <div><label for="den">每公升幾公斤</label><input id="den" class="sm" type="number" min="0.1" step="0.05" inputmode="decimal"></div>
+      <div class="full ratio" id="ratio"></div>
     </div>
     <div class="note b">每天桶數預設：平日 1 桶、假日 2 桶（依先前的估算），可以直接改，也可以填小數（例如 1.5 桶）。<br>重量 ＝ 桶數 × 公升 × 每公升公斤。</div>
-    <div class="note t">桶數 ＝ 噸數 × 1000 ÷ 每公升公斤 ÷ 一桶公升（照實際算，不進位）。<br>以 200 公升桶、每公升 0.75 公斤來算，1 噸約 6.67 桶。</div>
+    <div class="note h">重量 ＝ 廚餘高度 ÷ 桶子總高度 × 一桶公升 × 每公升公斤（照實際算，不進位）。<br>預設桶高 90 公分：裝到 45 公分約半桶 ＝ 100 公斤；以桶身上下一樣粗來估算。</div>
+    <div class="note t">桶數 ＝ 噸數 ÷ 每桶噸數（照實際算，不進位）。<br>預設 1 桶 ＝ 0.2 噸（200 公斤），所以 1 噸 ＝ 5 桶。</div>
     <div class="note p">每天桶數 ＝ 人數 × 每人公升 ÷ 一桶公升（照實際算，不進位）。<br>每人每天預設 0.5 公升，可以直接改。</div>
   </div>
 </main>
@@ -124,23 +143,41 @@ const 桶說明 = (b, L) => { const { f, rest } = 滿桶(b, L); const r = fmt(re
 const 整數 = v => Math.max(0, Math.round(+v || 0));
 const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('zh-TW', { maximumFractionDigits: d });
 // 預設值；這台裝置上次填的會記住
-const DEF = { mode: 'bucket', wd: '', we: '', wdb: 1, web: 2, wdp: '', wep: '', ton: '', pl: 0.5, bl: 200, den: 0.75 };
+const DEF = { mode: 'bucket', wd: '', we: '', wdb: 1, web: 2, wdp: '', wep: '', ton: '', hh: '', hfull: '', hH: 90, pl: 0.5, bl: 200, den: 1 };
 const FIELDS = Object.keys(DEF).filter(k => k !== 'mode');
 let V = DEF; try { V = { ...DEF, ...JSON.parse(localStorage.getItem('kw-days-p') || '{}') }; } catch {}
 // 舊版預設每人 0.38 公升，沒改過的人自動換成新預設 0.5
 if (String(V.pl) === '0.38') V.pl = DEF.pl;
+// 舊版預設每公升 0.75 公斤，改成 1 公斤（1 桶 200 公升 ＝ 0.2 噸，抓最高值估算最安全）
+if (String(V.den) === '0.75') V.den = DEF.den;
 FIELDS.forEach(k => { $(k).value = V[k]; });
-let mode = ['people', 'ton'].includes(V.mode) ? V.mode : 'bucket';
+let mode = ['people', 'ton', 'height'].includes(V.mode) ? V.mode : 'bucket';
 
 function calc() {
   $('m').dataset.mode = mode;
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
   const wd = 整數($('wd').value), we = 整數($('we').value);
-  const L = +$('bl').value || 200, den = +$('den').value || 0.75, pl = +$('pl').value || 0;
+  const L = +$('bl').value || 200, den = +$('den').value || 1, pl = +$('pl').value || 0;
+  $('ratio').textContent = `1 桶 ＝ ${fmt(L * den / 1000, 3)} 噸（${fmt(L * den, 1)} 公斤）`;
+  if (mode === 'height') {
+    // 依高度：高度 ÷ 桶高 ＝ 裝了幾成 → 公升 → 公斤（照實際算，不進位）
+    const H = +$('hH').value || 90, hRaw = 數($('hh').value), full = 整數($('hfull').value);
+    const h = Math.min(hRaw, H), part = h / H;            // 超過桶高就當作滿桶
+    const tb = full + part, lit = tb * L, kg = lit * den;
+    const pct = Math.round(part * 100);
+    $('hl').innerHTML = (hRaw > H ? `<span class="warn">高度超過桶高 ${fmt(H, 1)} 公分，以滿桶計算</span><br>` : '') +
+      `${fmt(h, 1)} 公分 ÷ ${fmt(H, 1)} 公分 ＝ 裝了 <b>${pct}%</b><br>這桶約 ${fmt(part * L, 1)} 公升 ≈ <b>${fmt(part * L * den, 1)} 公斤</b>` +
+      (full ? `<br>＋ ${full} 個滿桶 ${fmt(full * L * den, 1)} 公斤` : '');
+    $('days').textContent = full ? `${full} 個滿桶 ＋ 1 桶裝了 ${pct}%` : `這桶裝了 ${pct}%`;
+    $('tb').innerHTML = `${fmt(kg, 1)}<small>公斤</small>`;
+    $('tf').textContent = tb > 0 ? `約 ${fmt(tb, 3)} 桶` : '';
+    $('tl').textContent = `${fmt(lit, 1)} 公升`; $('tt').textContent = `${fmt(kg / 1000, 3)} 噸`;
+    save(); return;
+  }
   if (mode === 'ton') {
     // 噸數 → 公升 → 桶（照實際算，不進位）
-    const t = 數($('ton').value); const lit = t * 1000 / den; const tb = lit / L;
-    $('tonl').innerHTML = `${fmt(t, 3)} 噸 × 1000 ÷ ${den} 公斤 ＝ ${fmt(lit, 1)} 公升<br>${fmt(lit, 1)} 公升 ÷ ${L} 公升 ＝ <b>${fmt(tb, 3)} 桶</b>`;
+    const t = 數($('ton').value); const perT = L * den / 1000; const tb = perT > 0 ? t / perT : 0; const lit = tb * L;
+    $('tonl').innerHTML = `${fmt(t, 3)} 噸 ÷ 每桶 ${fmt(perT, 3)} 噸 ＝ <b>${fmt(tb, 3)} 桶</b><br>（${fmt(lit, 1)} 公升）`;
     $('days').textContent = `${fmt(t, 3)} 噸換算`;
     $('tb').innerHTML = `${fmt(tb, 3)}<small>桶</small>`;
     $('tf').textContent = tb > 0 ? `滿桶 ${滿桶(tb, L).f} 桶${滿桶(tb, L).rest > 0.05 ? `，另有 ${fmt(滿桶(tb, L).rest, 1)} 公升未滿一桶` : ''}` : '';
@@ -169,10 +206,10 @@ function calc() {
 // 這台裝置記住上次填的
 function save() { try { localStorage.setItem('kw-days-p', JSON.stringify({ mode, ...Object.fromEntries(FIELDS.map(k => [k, $(k).value])) })); } catch {} }
 document.addEventListener('input', calc);
-// 歸零：清掉天數、人數、每天桶數、噸數；公升、公斤、每人公升這些設定保留
+// 歸零：清掉天數、人數、每天桶數、噸數、高度；桶子總高度保留；公升、公斤、每人公升這些設定保留
 let tt;
 $('zero').addEventListener('click', () => {
-  ['wd', 'we', 'wdp', 'wep', 'ton'].forEach(k => { $(k).value = ''; });
+  ['wd', 'we', 'wdp', 'wep', 'ton', 'hh', 'hfull'].forEach(k => { $(k).value = ''; });
   $('wdb').value = ''; $('web').value = ''; // 每天幾桶也清成 0
   // 歸零後不自動跳到輸入格，手機才不會跳出鍵盤；要輸入時再點格子
   calc(); if (document.activeElement) document.activeElement.blur();
