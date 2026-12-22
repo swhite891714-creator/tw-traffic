@@ -584,6 +584,8 @@ select.t{cursor:pointer}
 .page .fi .cap{font-size:12px;color:#555;text-align:center;margin-top:3px}
 .page .fi .cell{min-width:0}
 .page .fi.fcan{display:block;position:relative;width:100%}
+/* 照片可以放大到頁面左右邊緣：內容區往兩邊各撐開 60px，文字位置不變 */
+.page .body:has(.fcan){margin-left:-60px;margin-right:-60px;padding-left:60px;padding-right:60px}
 .page .fi.fcan .cell{position:absolute}
 #pv .fcan .cell{cursor:move;user-select:none;-webkit-user-select:none}
 #pv .fcan .cell:hover,#pv .fcan .cell.sel{outline:calc(2px / var(--pvk,1)) solid #2f7de1;outline-offset:0}
@@ -2239,7 +2241,11 @@ const FREE_COLS = n => n <= 1 ? 1 : n === 2 ? 2 : n === 3 ? 3 : n === 4 ? 2 : 3;
 // 自由擺放：x、y、w 都是「圖片區寬度的百分比」，高度照原圖比例，所以版面寬度改變時相對位置不會跑掉
 const r1 = v => Math.round(v * 10) / 10;
 const imAR = im => (+im.w || 4) / (+im.h || 3);
-function fPos(im) { const w = Math.max(5, Math.min(100, +im.fw || 30)); return { x: Math.max(0, Math.min(100 - w, +im.fx || 0)), y: Math.max(0, +im.fy || 0), w, h: w / imAR(im) }; }
+// x、y 可以是負的：往左超出文字範圍到頁面邊緣、往上蓋到產品區
+function fPos(im) { const w = Math.max(5, Math.min(140, +im.fw || 30)); return { x: Math.max(-25, Math.min(125 - w, +im.fx || 0)), y: Math.max(-250, +im.fy || 0), w, h: w / imAR(im) }; }
+// 換大小時：右邊、下面碰到底就往左、往上長，不會跑出頁面，也不會把整區擠到下一頁
+const fGrow = (A, x, y, w, ar) => ({ x: Math.max(-A.E, Math.min(x, 100 + A.E - w)), y: Math.max(A.T, Math.min(y, A.H - w / ar)), w, h: w / ar });
+const fMaxW = (A, ar) => Math.max(5, Math.min(100 + 2 * A.E, (A.H - A.T) * ar));
 const fSet = (im, x, y, w) => { im.fx = r1(x); im.fy = r1(y); im.fw = r1(w); };
 const fHeight = B => Math.max(1, ...(B.imgs || []).filter(Boolean).map(im => { const p = fPos(im); return p.y + p.h; }));
 let fSel = null;   // 正在調整的照片 { id: 頁面 id, j: 第幾區, k: 第幾張 }
@@ -2263,23 +2269,37 @@ function fTidy(B) {
     y += rh + g;
   }
 }
-// 這個圖片區在目前這一頁最多可以用到多高（同樣用寬度的百分比）；量不到就回傳 0
-function fRoom(id, j) {
-  const i = doc.pages.findIndex(p => p.id === id), sh = sheets.find(x => x.kind === 'list' ? x.idx === i : x.items.includes(i)); if (i < 0 || !sh) return 0;
+// 這個圖片區在目前這一頁可以用的範圍（都是寬度的百分比）：H 下面到哪、T 上面到哪（負數＝產品區）、E 左右可以超出多少；量不到 H 就是 0
+const fRoom = (id, j) => fArea(id, j).H;
+function fArea(id, j) {
+  const i = doc.pages.findIndex(p => p.id === id), sh = sheets.find(x => x.kind === 'list' ? x.idx === i : x.items.includes(i)); if (i < 0 || !sh) return { H: 0, T: 0, E: 0 };
   const h = document.createElement('div'); h.innerHTML = sheetHTML(sh);
   const el = h.firstElementChild; $('#out').appendChild(el);
   const body = el.querySelector('.body'), last = body.lastElementChild, can = el.querySelector(`[data-fcan="${id}:${j}"]`);
   const box = [...el.querySelectorAll('.prod, .pfree')][sh.kind === 'list' ? -1 : sh.items.indexOf(i)], ph = !can && (sh.kind === 'list' ? body : box) && (sh.kind === 'list' ? body : box).querySelector('.fempty');
-  const br = body.getBoundingClientRect(), W = can ? can.getBoundingClientRect().width : br.width;
+  const br = body.getBoundingClientRect(), cs = getComputedStyle(body), W = can ? can.getBoundingClientRect().width : br.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const slack = Math.max(0, br.bottom - (last ? last.getBoundingClientRect().bottom : br.top));
   const own = can ? can.getBoundingClientRect().height : ph ? ph.getBoundingClientRect().height : -26;
+  const top = can ? can.getBoundingClientRect().top - br.top : 0;
   el.remove();
-  return W ? Math.max(0, (own + slack - 2) / W * 100) : 0;
+  return W ? { H: Math.max(0, (own + slack - 2) / W * 100), T: -Math.floor(top / W * 1000) / 10, E: Math.floor(6000 / W * 10) / 10 } : { H: 0, T: 0, E: 0 };
 }
+// 裁掉照片四周的白邊（產品才會顯示得大）；原圖留著，隨時可以還原。沒有白邊就回傳 false
+async function fTrim(im) {
+  if (im.o) return false;
+  const u = src(im), t = await trimImg(u); if (!t || t === u) return false;
+  const [hd, b64] = t.split(','), bin = atob(b64), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  const f = new File([a], 'trim.png', { type: (/data:([^;]+)/.exec(hd) || [])[1] || 'image/png' }), d = await imgDims(f), n = await storeImage(f, false);
+  const o = { w: im.w, h: im.h }; if (im.id) o.id = im.id; else o.data = im.data;
+  delete im.id; delete im.data; Object.assign(im, n, d, { o }); return true;
+}
+function fUntrim(im) { const o = im.o; if (!o) return; delete im.id; delete im.data; delete im.o; Object.assign(im, o); }
+// 裁掉或還原後：高度維持一樣，中心不動
+function fKeepH(im, q, A) { const ar = imAR(im), w = Math.max(5, Math.min(q.h * ar, fMaxW(A, ar))), n = fGrow(A, q.x + (q.w - w) / 2, q.y, w, ar); fSet(im, n.x, n.y, n.w); }
 // 新照片：自動找空位放；空位不夠就縮小一點，再不行就先疊著（不把整區擠到下一頁）
 function fPlaceNew(B, im, room) {
   const others = B.imgs.filter(o => o && o !== im).map(fPos), ar = imAR(im), g = 1.5, H = Math.max(room, others.length ? Math.max(...others.map(o => o.y + o.h)) : 0);
-  let w0 = others.length ? 30 : 45; if (H > 12) w0 = Math.min(w0, H * ar);
+  let w0 = others.length ? 30 : 60; if (H > 12) w0 = Math.min(w0, H * ar);
   if (H <= 12) { fSet(im, 0, others.length ? H + g : 0, w0); return true; }
   for (let w = w0; w >= Math.min(12, w0); w *= 0.8) {
     const h = w / ar;
@@ -2337,6 +2357,13 @@ function tryFitTight(sh) {
 }
 // 依序把產品排進頁面：放得下就同一頁，放不下或達到每頁上限就換頁；清單頁自己一頁
 function paginate() {
+  let a = paginateOnce(); if (a.length === PAGE_TOTAL || !a.length) return a;
+  PAGE_TOTAL = a.length; const b = paginateOnce(); if (b.length === PAGE_TOTAL) return b;
+  // 兩種頁數互相矛盾（多一頁就放得下、少一頁又放不下）：用頁數多的，內容才不會被頁尾切到
+  if (b.length > a.length) a = b;
+  PAGE_TOTAL = a.length; return a;
+}
+function paginateOnce() {
   const max = doc.perPage === 'auto' ? 99 : (+doc.perPage || 99);
   const sheets = []; let cur = null, title = doc.title;
   // 這個系列標題是不是第一次出現（用來決定大標題只放第一頁）
@@ -2521,6 +2548,7 @@ async function addFreeImgs(i, files, j) {
   let packed = false;
   for (const f of list.slice(0, room)) {
     const d = await imgDims(f), im = Object.assign(await storeImage(f, false), d), area = B.place === 'free' ? fRoom(p.id, p.blocks.indexOf(B)) : 0;
+    if (B.place === 'free') { try { await fTrim(im); } catch (e) {} }   // 自動裁白邊；裁不了就用原圖
     B.imgs.push(im); if (B.place === 'free' && !fPlaceNew(B, im, area)) packed = true;
   }
   toast(packed ? '已加入，但這頁空位不夠，有照片先疊在一起，請拖開或縮小' : list.length > room ? `每個圖片區最多 ${FREE_MAX} 張，多的沒有加入` : `已加入 ${Math.min(list.length, room)} 張圖片${B.place === 'free' ? '，可以在預覽上直接拖動位置' : ''}`);
@@ -2598,23 +2626,24 @@ document.addEventListener('pointermove', e => {
   const B = fBlock(d), can = fCan(d); if (!B || !can || !B.imgs[d.k]) { fDrag = null; return; }
   if (!d.on) {
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
-    d.on = true; d.q = fPos(B.imgs[d.k]); d.H = Math.max(fRoom(d.id, d.j), fHeight(B)); d.now = d.q; fSel = { id: d.id, j: d.j, k: d.k };
+    d.on = true; d.q = fPos(B.imgs[d.k]); d.A = fArea(d.id, d.j); d.H = d.A.H = Math.max(d.A.H, fHeight(B)); d.now = d.q; fSel = { id: d.id, j: d.j, k: d.k };
   }
   e.preventDefault();
   const u = can.getBoundingClientRect().width / 100, dx = (e.clientX - d.x) / u, dy = (e.clientY - d.y) / u, q = d.q, ar = q.w / q.h, tol = 6 / u;
   const others = B.imgs.filter((o, n) => o && n !== d.k).map(fPos);
-  const tx = [0, 50, 100, ...others.flatMap(o => [o.x, o.x + o.w / 2, o.x + o.w])], ty = [0, ...others.flatMap(o => [o.y, o.y + o.h / 2, o.y + o.h])];
+  const { T, E } = d.A, tx = [-E, 0, 50, 100, 100 + E, ...others.flatMap(o => [o.x, o.x + o.w / 2, o.x + o.w])], ty = [0, ...others.flatMap(o => [o.y, o.y + o.h / 2, o.y + o.h])];
   let n, gx = null, gy = null;
   if (d.size) {
-    let w = q.w + Math.max(dx, dy * ar); const max = Math.min(100 - q.x, (d.H - q.y) * ar);
-    const s = fSnap([q.x + w], tx, tol); if (s) { w += s.d; gx = s.t; }
+    let w = q.w + Math.max(dx, dy * ar); const max = fMaxW(d.A, ar), fit = (d.H - Math.max(0, q.y)) * ar;
+    const s = fSnap([q.x + w], tx.filter(t => t > q.x), tol); if (s) { w += s.d; gx = s.t; }
+    if (Math.abs(w - fit) < tol * 3) { w = fit; gx = null; }   // 剛好放滿空位的大小會停一下，再往外拉才蓋到產品區
     if (w > max || w < 5) { w = Math.max(5, Math.min(max, w)); gx = null; }
-    n = { x: q.x, y: q.y, w, h: w / ar };
+    n = fGrow(d.A, q.x, q.y, w, ar);
   } else {
-    let x = Math.max(0, Math.min(100 - q.w, q.x + dx)), y = Math.max(0, Math.min(d.H - q.h, q.y + dy));
+    let x = Math.max(-E, Math.min(100 + E - q.w, q.x + dx)), y = Math.max(T, Math.min(d.H - q.h, q.y + dy));
     const sx = fSnap([x, x + q.w / 2, x + q.w], tx, tol), sy = fSnap([y, y + q.h / 2, y + q.h], ty, tol);
-    if (sx && x + sx.d >= -0.01 && x + sx.d <= 100 - q.w + 0.01) { x += sx.d; gx = sx.t; }
-    if (sy && y + sy.d >= -0.01 && y + sy.d <= d.H - q.h + 0.01) { y += sy.d; gy = sy.t; }
+    if (sx && x + sx.d >= -E - 0.01 && x + sx.d <= 100 + E - q.w + 0.01) { x += sx.d; gx = sx.t; }
+    if (sy && y + sy.d >= T - 0.01 && y + sy.d <= d.H - q.h + 0.01) { y += sy.d; gy = sy.t; }
     n = { x, y, w: q.w, h: q.h };
   }
   d.now = n;
@@ -2640,8 +2669,8 @@ document.addEventListener('keydown', e => {
   if (!mv || !fSel || fDrag || e.metaKey || e.ctrlKey || e.altKey || !fCan(fSel)) return;
   if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
   const B = fBlock(fSel), im = B && B.imgs[fSel.k]; if (!im) return;
-  e.preventDefault(); const q = fPos(im), st = e.shiftKey ? 3 : 0.5, H = Math.max(fRoom(fSel.id, fSel.j), q.y + q.h);
-  fSet(im, Math.max(0, Math.min(100 - q.w, q.x + mv[0] * st)), Math.max(0, Math.min(H - q.h, q.y + mv[1] * st)), q.w); changed(true);
+  e.preventDefault(); const q = fPos(im), st = e.shiftKey ? 3 : 0.5, A = fArea(fSel.id, fSel.j), H = Math.max(A.H, q.y + q.h);
+  fSet(im, Math.max(-A.E, Math.min(100 + A.E - q.w, q.x + mv[0] * st)), Math.max(A.T, Math.min(H - q.h, q.y + mv[1] * st)), q.w); changed(true);
 });
 $('#pv').addEventListener('click', e => {
   if (Date.now() - fDragEnd < 300) return;   // 剛拖完照片放開，不要當成點擊跳轉
@@ -2829,12 +2858,12 @@ function freeCtl(p, i, B, j) {
   const k = fSel && fSel.id === p.id && fSel.j === j && B.imgs[fSel.k] ? fSel.k : -1;
   let ctl = '';
   if (k >= 0) {
-    const im = B.imgs[k], q = fPos(im), room = Math.max(fRoom(p.id, j), q.y + q.h), base = `pages.${i}.blocks.${j}.imgs.${k}`;
-    const r = (key, t, min, max, val) => `<label class="f">${t}</label><div class="rng"><input type="range" min="${min}" max="${Math.max(min, r1(max))}" step="0.5" data-path="${base}.${key}" data-rvk="${key}${i}_${j}" value="${r1(val)}" aria-label="${t}"><span data-rv="${key}${i}_${j}" data-unit="%" style="width:62px">${r1(val)}%</span></div>`;
-    ctl = `${r('fw', '大小', 5, Math.max(q.w, Math.min(100, (room - q.y) * imAR(im))), q.w)}${r('fx', '左右位置（往右拉＝往右移）', 0, 100, q.x)}${r('fy', '上下位置（往右拉＝往下移）', 0, room - q.h, q.y)}
-      <div class="falign">${[['l', '靠左'], ['c', '左右置中'], ['r', '靠右']].map(([v, t]) => `<button class="btn sm" data-act="fbAlign" data-i="${i}" data-j="${j}" data-k="${k}" data-v="${v}">${t}</button>`).join('')}${B.imgs.length > 1 ? `<button class="btn sm" data-act="fbTop" data-i="${i}" data-j="${j}" data-k="${k}">疊到最上層</button>` : ''}</div>`;
+    const im = B.imgs[k], q = fPos(im), A = fArea(p.id, j), room = A.H = Math.max(A.H, q.y + q.h), base = `pages.${i}.blocks.${j}.imgs.${k}`;
+    const r = (key, t, min, max, val, ex) => `<label class="f">${t}</label><div class="rng"><input type="range" min="${min}" max="${Math.max(min, r1(max))}" step="0.5" data-path="${base}.${key}" ${ex || ''} data-rvk="${key}${i}_${j}" value="${r1(val)}" aria-label="${t}"><span data-rv="${key}${i}_${j}" data-unit="%" style="width:62px">${r1(val)}%</span></div>`;
+    ctl = `${r('fw', '大小', 5, Math.max(q.w, fMaxW(A, imAR(im))), q.w, `data-fgrow="${[A.H, A.T, A.E, q.x, q.y, q.w].join(',')}"`)}${r('fx', '左右位置（往右拉＝往右移）', -A.E, 100 + A.E - q.w, q.x)}${r('fy', '上下位置（往右拉＝往下移）', A.T, room - q.h, q.y)}${q.y < -1 ? '<p class="warn" style="display:block;margin:6px 0 0">這張照片有蓋到上面的產品。不想蓋到就縮小或往下移。</p>' : ''}
+      <div class="falign">${im.o ? `<button class="btn sm" data-act="fbTrim" data-i="${i}" data-j="${j}" data-k="${k}" data-v="0">↺ 還原白邊</button>` : `<button class="btn sm" data-act="fbTrim" data-i="${i}" data-j="${j}" data-k="${k}" data-v="1">✂ 裁掉白邊</button>`}<button class="btn sm" data-act="fbMax" data-i="${i}" data-j="${j}" data-k="${k}">⤢ 放到空位最大</button>${[['l', '靠左'], ['c', '左右置中'], ['r', '靠右']].map(([v, t]) => `<button class="btn sm" data-act="fbAlign" data-i="${i}" data-j="${j}" data-k="${k}" data-v="${v}">${t}</button>`).join('')}${B.imgs.length > 1 ? `<button class="btn sm" data-act="fbTop" data-i="${i}" data-j="${j}" data-k="${k}">疊到最上層</button>` : ''}</div>`;
   }
-  return `<p class="hint" style="margin:6px 0 0">在預覽上<b>按住照片拖</b>＝移動；<b>拉右下角藍點</b>＝放大縮小。靠近邊緣、中間或別張照片會自動對齊。點選後也可以用鍵盤方向鍵微調。手機：先點一下照片，再拖。</p>
+  return `<p class="hint" style="margin:6px 0 0">在預覽上<b>按住照片拖</b>＝移動；<b>拉右下角藍點</b>＝放大縮小（空位不夠時會往上長，可以蓋過產品區、放到頁面邊緣）。靠近邊緣、中間或別張照片會自動對齊。點選後也可以用鍵盤方向鍵微調。手機：先點一下照片，再拖。</p>
     <label class="f">要調整哪一張</label><div class="fpick">${B.imgs.map((im, n) => `<button class="${n === k ? 'on' : ''}" data-act="fbSel" data-i="${i}" data-j="${j}" data-k="${n}" style='${css(src(im))}' aria-label="調整第 ${n + 1} 張"></button>`).join('')}</div>${ctl}
     <div class="falign"><button class="btn sm" data-act="fbTidy" data-i="${i}" data-j="${j}">⊞ 重新排整齊（再自己調）</button></div>
     ${field('圖片下方說明（選填）', `pages.${i}.blocks.${j}.cap`, B.cap || '', { ph: '例：實際顏色以實品為準' })}`;
@@ -3788,11 +3817,12 @@ document.addEventListener('change', e => {
 }, true);
 document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.pb === 'v') pbState.v = t.value; }, true);
 // QR Code 內容填好（離開欄位）時重畫編輯區，位置、大小、說明文字的設定才會出現
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.path === 'footer.qr') renderEditor(); }, true);
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.path === 'footer.qr') renderEditor(); if (e.target.dataset && /\.imgs\.\d+\.f[wxy]$/.test(e.target.dataset.path || '')) setTimeout(() => changed(true), 0); }, true);   // 照片大小、位置放開後：更新各拉桿的範圍
 // ===== 事件 =====
 $('#ed').addEventListener('input', e => {
   const t = e.target; if (!t.dataset.path) return;
   setPath(t.dataset.path, t.type === 'checkbox' ? t.checked : t.value);
+  if (t.dataset.fgrow) { const [H, T, E, x0, y0, w0] = t.dataset.fgrow.split(',').map(Number), m = /^pages\.(\d+)\.blocks\.(\d+)\.imgs\.(\d+)\./.exec(t.dataset.path), im = doc.pages[m[1]].blocks[m[2]].imgs[m[3]], ar = imAR(im), w = Math.max(5, +t.value || 5), n = fGrow({ H, T, E }, x0, y0 < 0 && w < w0 ? y0 + (w0 - w) / ar : y0, w, ar); fSet(im, n.x, n.y, n.w); }
   // 下拉選單、開關、顏色會影響編輯區顯示 → 重畫編輯區；副標題從空白變有字時也要重畫（多出顏色選項）
   const redraw = t.tagName === 'SELECT' || t.type === 'checkbox';
   // 打字（文字框）：停下來 300 毫秒才更新預覽；選單、開關、滑桿：馬上更新
@@ -3962,6 +3992,13 @@ $('#ed').addEventListener('click', e => {
       if (k === 'place' && v === 'free' && B.imgs.some(im => im.fw === undefined)) fTidy(B);   // 第一次切過去：從現在排好的樣子開始拖
       break; }
     case 'fbSel': fSel = { id: P[i].id, j, k: +b.dataset.k }; renderPreview(); renderEditor(); return;   // 只是選取，不算修改
+    case 'fbMax': { const im = P[i].blocks[j].imgs[+b.dataset.k], A = fArea(P[i].id, j), ar = imAR(im), w = Math.max(5, Math.min(100, A.H * ar)); fSet(im, Math.max(0, Math.min(100 - w, fPos(im).x)), 0, w); break; }   // 不蓋到產品的最大尺寸
+    case 'fbTrim': {
+      const id = P[i].id, im = P[i].blocks[j].imgs[+b.dataset.k], q = fPos(im), A = fArea(id, j); A.H = Math.max(A.H, q.y + q.h);
+      if (b.dataset.v === '0') { fUntrim(im); fKeepH(im, q, A); break; }
+      b.disabled = true; setStatus('圖片處理中…');
+      fTrim(im).then(ok => { if (ok) { fKeepH(im, q, A); toast('白邊裁掉了，現在可以放得更大'); } else toast('這張照片沒有白邊可以裁'); changed(true); }).catch(() => { toast('這張照片裁不了，維持原樣'); changed(true); });
+      return; }
     case 'fbTidy': fTidy(P[i].blocks[j]); break;
     case 'fbAlign': { const im = P[i].blocks[j].imgs[+b.dataset.k], q = fPos(im); im.fx = r1(b.dataset.v === 'l' ? 0 : b.dataset.v === 'r' ? 100 - q.w : (100 - q.w) / 2); break; }
     case 'fbTop': { const L = P[i].blocks[j].imgs, im = L.splice(+b.dataset.k, 1)[0]; L.push(im); fSel = { id: P[i].id, j, k: L.length - 1 }; break; }
