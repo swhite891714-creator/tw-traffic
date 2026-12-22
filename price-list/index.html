@@ -583,6 +583,19 @@ select.t{cursor:pointer}
 .page .fi.lead .im:first-child{grid-column:1/-1}
 .page .fi .cap{font-size:12px;color:#555;text-align:center;margin-top:3px}
 .page .fi .cell{min-width:0}
+.page .fi.fcan{display:block;position:relative;width:100%}
+.page .fi.fcan .cell{position:absolute}
+#pv .fcan .cell{cursor:move;user-select:none;-webkit-user-select:none}
+#pv .fcan .cell:hover,#pv .fcan .cell.sel{outline:calc(2px / var(--pvk,1)) solid #2f7de1;outline-offset:0}
+#pv .fcan .cell.sel{touch-action:none}
+#pv .fcan .cell:hover::after,#pv .fcan .cell.sel::after{content:"";position:absolute;right:calc(-7px / var(--pvk,1));bottom:calc(-7px / var(--pvk,1));width:calc(16px / var(--pvk,1));height:calc(16px / var(--pvk,1));border-radius:50%;background:#2f7de1;border:calc(2px / var(--pvk,1)) solid #fff;box-sizing:border-box;cursor:nwse-resize;z-index:2}
+#pv .fcan.moving{outline:calc(2px / var(--pvk,1)) dashed #2f7de1;background:rgba(47,125,225,.05)}
+#pv .fcan.moving .cell.sel{z-index:2;opacity:.92}
+#pv .fcan .fguide{position:absolute;background:#e0218a;z-index:3;pointer-events:none}
+.fpick{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.fpick button{width:48px;height:48px;border:2px solid var(--line);border-radius:8px;background:#fff center/contain no-repeat;cursor:pointer}
+.fpick button.on{border-color:#2f7de1;box-shadow:0 0 0 2px #2f7de1}
+.falign{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
 .page .fi.lead .cell:first-child{grid-column:1/-1}
 .page .fempty{border:2px dashed #cfcfcf;border-radius:10px;color:#9a9a9a;text-align:center;padding:60px 10px;font-size:15px}
 .exporting .page .ph,.exporting .page .noimg{visibility:hidden}
@@ -2223,13 +2236,67 @@ function listHTML(p, dense, title) {
 }
 // 空白頁：文字區、圖片區照順序往下排
 const FREE_COLS = n => n <= 1 ? 1 : n === 2 ? 2 : n === 3 ? 3 : n === 4 ? 2 : 3;
-function freeBlockHTML(B) {
+// 自由擺放：x、y、w 都是「圖片區寬度的百分比」，高度照原圖比例，所以版面寬度改變時相對位置不會跑掉
+const r1 = v => Math.round(v * 10) / 10;
+const imAR = im => (+im.w || 4) / (+im.h || 3);
+function fPos(im) { const w = Math.max(5, Math.min(100, +im.fw || 30)); return { x: Math.max(0, Math.min(100 - w, +im.fx || 0)), y: Math.max(0, +im.fy || 0), w, h: w / imAR(im) }; }
+const fSet = (im, x, y, w) => { im.fx = r1(x); im.fy = r1(y); im.fw = r1(w); };
+const fHeight = B => Math.max(1, ...(B.imgs || []).filter(Boolean).map(im => { const p = fPos(im); return p.y + p.h; }));
+let fSel = null;   // 正在調整的照片 { id: 頁面 id, j: 第幾區, k: 第幾張 }
+const fSelIs = (id, j, k) => !!fSel && fSel.id === id && fSel.j === j && fSel.k === k;
+function freeCanvasHTML(B, j, p) {
+  const H = fHeight(B);
+  return `<div class="fi fcan" data-fcan="${esc(p.id)}:${j}" style="aspect-ratio:100/${H.toFixed(3)}">${(B.imgs || []).map((im, k) => {
+    if (!im) return ''; const q = fPos(im);
+    return `<div class="cell${fSelIs(p.id, j, k) ? ' sel' : ''}" data-fk="${k}" style="left:${q.x}%;top:${(q.y / H * 100).toFixed(3)}%;width:${q.w}%"><div class="im" style='${css(src(im))};aspect-ratio:${+im.w || 4}/${+im.h || 3}'></div></div>`; }).join('')}</div>`;
+}
+// 照「自動排整齊」的樣子算出每張的位置，當作自由擺放的起點
+function fTidy(B) {
+  const ims = (B.imgs || []).filter(Boolean); if (!ims.length) return;
+  const lead = B.lead && ims.length > 1, cols = B.cols === 'auto' || !B.cols ? FREE_COLS(lead ? ims.length - 1 : ims.length) : Math.max(1, Math.min(4, +B.cols));
+  const g = Math.max(0, Math.min(40, +B.gap || 0)) * 0.148, cw = (100 - g * (cols - 1)) / cols, maxH = B.h === 'fix' ? (+B.hpx || 260) * 0.148 : 1e9;
+  let y = 0, k = 0;
+  if (lead) { fSet(ims[0], 0, 0, 100); y = 100 / imAR(ims[0]) + g; k = 1; }
+  for (; k < ims.length; k += cols) {
+    let rh = 0;
+    ims.slice(k, k + cols).forEach((im, c) => { const w = Math.min(cw, maxH * imAR(im)); fSet(im, c * (cw + g) + (cw - w) / 2, y, w); rh = Math.max(rh, w / imAR(im)); });
+    y += rh + g;
+  }
+}
+// 這個圖片區在目前這一頁最多可以用到多高（同樣用寬度的百分比）；量不到就回傳 0
+function fRoom(id, j) {
+  const i = doc.pages.findIndex(p => p.id === id), sh = sheets.find(x => x.kind === 'list' ? x.idx === i : x.items.includes(i)); if (i < 0 || !sh) return 0;
+  const h = document.createElement('div'); h.innerHTML = sheetHTML(sh);
+  const el = h.firstElementChild; $('#out').appendChild(el);
+  const body = el.querySelector('.body'), last = body.lastElementChild, can = el.querySelector(`[data-fcan="${id}:${j}"]`);
+  const box = [...el.querySelectorAll('.prod, .pfree')][sh.kind === 'list' ? -1 : sh.items.indexOf(i)], ph = !can && (sh.kind === 'list' ? body : box) && (sh.kind === 'list' ? body : box).querySelector('.fempty');
+  const br = body.getBoundingClientRect(), W = can ? can.getBoundingClientRect().width : br.width;
+  const slack = Math.max(0, br.bottom - (last ? last.getBoundingClientRect().bottom : br.top));
+  const own = can ? can.getBoundingClientRect().height : ph ? ph.getBoundingClientRect().height : -26;
+  el.remove();
+  return W ? Math.max(0, (own + slack - 2) / W * 100) : 0;
+}
+// 新照片：自動找空位放；空位不夠就縮小一點，再不行就先疊著（不把整區擠到下一頁）
+function fPlaceNew(B, im, room) {
+  const others = B.imgs.filter(o => o && o !== im).map(fPos), ar = imAR(im), g = 1.5, H = Math.max(room, others.length ? Math.max(...others.map(o => o.y + o.h)) : 0);
+  let w0 = others.length ? 30 : 45; if (H > 12) w0 = Math.min(w0, H * ar);
+  if (H <= 12) { fSet(im, 0, others.length ? H + g : 0, w0); return true; }
+  for (let w = w0; w >= Math.min(12, w0); w *= 0.8) {
+    const h = w / ar;
+    for (let y = 0; y <= H - h + 0.01; y += 1) for (let x = 0; x <= 100 - w + 0.01; x += 1)
+      if (!others.some(o => x < o.x + o.w + g && x + w + g > o.x && y < o.y + o.h + g && y + h + g > o.y)) { fSet(im, x, y, w); return true; }
+  }
+  const h = w0 / ar; fSet(im, (100 - w0) / 2, Math.max(0, (H - h) / 2), w0); return false;
+}
+function freeBlockHTML(B, j, p) {
   if (B.t === 'text') {
     if (!(B.text || '').trim()) return '';
     const cls = `ft ${B.size || 'm'}${B.bold ? ' b' : ''}${B.box ? ' box' : ''}`;
     return `<div class="fb ${cls}" style="text-align:${['left', 'center', 'right'].includes(B.align) ? B.align : 'left'};--ftc:${cleanColor(B.color || '#222222')}">${esc(B.text)}</div>`;
   }
   const ims = (B.imgs || []).filter(Boolean); if (!ims.length) return '';
+  const capH = (B.cap || '').trim() ? `<div class="fi" style="--fc:1"><div class="cap">${esc(B.cap)}</div></div>` : '';
+  if (B.place === 'free' && p) return `<div class="fb">${freeCanvasHTML(B, j, p)}${capH}</div>`;
   const cols = B.cols === 'auto' || !B.cols ? FREE_COLS(B.lead ? Math.max(1, ims.length - 1) : ims.length) : Math.max(1, Math.min(4, +B.cols));
   const fixed = B.h === 'fix', hp = Math.max(60, Math.min(950, +B.hpx || 260));
   const cell = (im, k) => {
@@ -2238,13 +2305,13 @@ function freeBlockHTML(B) {
     return `<div class="cell"><div class="im" style='${css(src(im))};${st}'></div></div>`;
   };
   return `<div class="fb"><div class="fi${B.fit === 'cover' && fixed ? ' cover' : ''}${B.lead && ims.length > 1 ? ' lead' : ''}" style="--fc:${cols};--fg:${Math.max(0, Math.min(40, +B.gap || 0))}px">${ims.map(cell).join('')}</div>
-    ${(B.cap || '').trim() ? `<div class="fi" style="--fc:1"><div class="cap">${esc(B.cap)}</div></div>` : ''}</div>`;
+    ${capH}</div>`;
 }
 // 產品下方的圖片／文字：排在這個產品下面、同一頁，換頁時跟著產品走
-const belowHTML = p => { const s = (p.blocks || []).map(freeBlockHTML).join(''); return s ? `<div class="pbelow">${s}</div>` : ''; };
-const flowHTML = p => { const s = (p.blocks || []).map(freeBlockHTML).join(''); return `<div class="pfree">${p.heading ? `<div class="heading">${esc(p.heading)}</div>` : ''}${s || '<div class="fempty" style="padding:24px 10px">圖片／文字區：在左邊加入圖片</div>'}</div>`; };
+const belowHTML = p => { const s = (p.blocks || []).map((B, j) => freeBlockHTML(B, j, p)).join(''); return s ? `<div class="pbelow">${s}</div>` : ''; };
+const flowHTML = p => { const s = (p.blocks || []).map((B, j) => freeBlockHTML(B, j, p)).join(''); return `<div class="pfree">${p.heading ? `<div class="heading">${esc(p.heading)}</div>` : ''}${s || '<div class="fempty" style="padding:24px 10px">圖片／文字區：在左邊加入圖片</div>'}</div>`; };
 function freeHTML(p, title) {
-  const inner = (p.blocks || []).map(freeBlockHTML).join('');
+  const inner = (p.blocks || []).map((B, j) => freeBlockHTML(B, j, p)).join('');
   return `<div class="page${SHEET_TIGHT ? ' tight' : ''}${specCls()}" style="${specVars()}">${bgHTML()}${seriesHTML(title)}<div class="body">
     ${p.heading ? `<div class="heading">${esc(p.heading)}</div>` : ''}
     ${inner || '<div class="fempty">空白頁：在左邊加入文字或圖片<br>（也可以直接 ⌘V 貼上截圖）</div>'}</div>${footHTML([])}</div>`;
@@ -2305,7 +2372,7 @@ function paginate() {
     if (nProd <= max && tryFitTight(test)) cur = test;
     else {
       // 因為放不下而換頁：記下差多少，預覽上提示
-      if (nProd <= max) { cur.nextShort = Math.max(1, Math.round(lastShort)); cur.nextNo = prodNo(i); }
+      if (nProd <= max) { cur.nextShort = Math.max(1, Math.round(lastShort)); cur.nextNo = isFlow(p) ? '圖片／文字區' : '產品 ' + prodNo(i); }
       close(); cur = { kind: 'prod', items: [i], title, first: isFirst(title), no: sheets.length + 1 };
     }
   });
@@ -2355,8 +2422,8 @@ function renderPreview() {
     box.className = 'sheetbox'; box.dataset.n = n;
     if (z !== 'fit') box.style.maxWidth = Math.round(794 * +z) + 'px';
     const what = sh.kind === 'list' ? (doc.pages[sh.idx].type === 'free' ? '空白頁' : '多品項清單頁')
-      : '產品 ' + (sh.items.length > 1 ? prodNo(sh.items[0]) + '～' + prodNo(sh.items[sh.items.length - 1]) : prodNo(sh.items[0]));
-    const short = sh.nextShort ? `<span class="short">產品 ${sh.nextNo} 還差 ${sh.nextShort}px 放不進這頁，已排到下一頁（字調小一點、或減少規格列數就能放進來）</span>` : '';
+      : (() => { const it = sh.items.filter(i => !isFlow(doc.pages[i])); return (it.length ? '產品 ' + prodNo(it[0]) + (it.length > 1 ? '～' + prodNo(it[it.length - 1]) : '') : '') + (it.length < sh.items.length ? (it.length ? '＋' : '') + '圖片／文字區' : ''); })();
+    const short = sh.nextShort ? `<span class="short">${sh.nextNo} 還差 ${sh.nextShort}px 放不進這頁，已排到下一頁（字調小一點、或減少規格列數就能放進來）</span>` : '';
     box.innerHTML = `<div class="cap">第 ${n + 1} 頁 · ${what}<b>${sh.over ? '　內容超過一頁，請刪減規格或文字' : ''}</b></div>${short}<div class="scaler"></div>`;
     const h = document.createElement('div'); h.innerHTML = sheetHTML(sh);
     box.querySelector('.scaler').appendChild(h.firstElementChild);
@@ -2451,8 +2518,12 @@ async function addFreeImgs(i, files, j) {
   if (!B || B.t !== 'imgs') { B = [...p.blocks].reverse().find(x => x.t === 'imgs' && x.imgs.length < FREE_MAX); if (!B) { B = blankFreeImgs(); p.blocks.push(B); } }
   const room = FREE_MAX - B.imgs.length; if (room <= 0) { toast(`每個圖片區最多 ${FREE_MAX} 張，請再新增一個圖片區`); return; }
   setStatus('圖片處理中…');
-  for (const f of list.slice(0, room)) { const d = await imgDims(f); const im = await storeImage(f, false); B.imgs.push(Object.assign(im, d)); }
-  toast(list.length > room ? `每個圖片區最多 ${FREE_MAX} 張，多的沒有加入` : `已加入 ${Math.min(list.length, room)} 張圖片`);
+  let packed = false;
+  for (const f of list.slice(0, room)) {
+    const d = await imgDims(f), im = Object.assign(await storeImage(f, false), d), area = B.place === 'free' ? fRoom(p.id, p.blocks.indexOf(B)) : 0;
+    B.imgs.push(im); if (B.place === 'free' && !fPlaceNew(B, im, area)) packed = true;
+  }
+  toast(packed ? '已加入，但這頁空位不夠，有照片先疊在一起，請拖開或縮小' : list.length > room ? `每個圖片區最多 ${FREE_MAX} 張，多的沒有加入` : `已加入 ${Math.min(list.length, room)} 張圖片${B.place === 'free' ? '，可以在預覽上直接拖動位置' : ''}`);
   changed(true);
 }
 async function addImgsTo(i, files) {
@@ -2507,7 +2578,74 @@ $('#ed').addEventListener('focusin', e => {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.go === sec.dataset.sk));
 });
 // 預覽區：縮放按鈕、點產品／標題跳到編輯區
+// ===== 自由擺放：在預覽上拖照片 =====
+let fDrag = null, fDragEnd = 0;
+const fCan = d => document.querySelector(`#pv [data-fcan="${d.id}:${d.j}"]`);
+const fBlock = d => { const p = doc.pages.find(x => x.id === d.id); return p && p.blocks && p.blocks[d.j]; };
+$('#pv').addEventListener('pointerdown', e => {
+  const cell = e.target.closest('.fcan .cell'); if (e.button > 0 || fDrag) return;
+  if (!cell) { if (fSel) { fSel = null; document.querySelectorAll('#pv .fcan .cell.sel').forEach(x => x.classList.remove('sel')); } return; }
+  const can = cell.closest('.fcan'), [id, j] = can.dataset.fcan.split(':'), k = +cell.dataset.fk, r = cell.getBoundingClientRect();
+  const was = fSelIs(id, +j, k), touch = e.pointerType === 'touch', hit = Math.min(touch ? 34 : 18, r.width * 0.4, r.height * 0.4);
+  const size = e.clientX > r.right - hit && e.clientY > r.bottom - hit;
+  if (!touch) e.preventDefault();
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  fDrag = { id, j: +j, k, pid: e.pointerId, x: e.clientX, y: e.clientY, size, on: false, can: !touch || was };   // 觸控：先點選，再拖，才不會跟捲動打架
+});
+function fSnap(edges, targets, tol) { let best = null; for (const a of edges) for (const t of targets) { const d = t - a; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t }; } return best; }
+document.addEventListener('pointermove', e => {
+  const d = fDrag; if (!d || e.pointerId !== d.pid || !d.can) return;
+  const B = fBlock(d), can = fCan(d); if (!B || !can || !B.imgs[d.k]) { fDrag = null; return; }
+  if (!d.on) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+    d.on = true; d.q = fPos(B.imgs[d.k]); d.H = Math.max(fRoom(d.id, d.j), fHeight(B)); d.now = d.q; fSel = { id: d.id, j: d.j, k: d.k };
+  }
+  e.preventDefault();
+  const u = can.getBoundingClientRect().width / 100, dx = (e.clientX - d.x) / u, dy = (e.clientY - d.y) / u, q = d.q, ar = q.w / q.h, tol = 6 / u;
+  const others = B.imgs.filter((o, n) => o && n !== d.k).map(fPos);
+  const tx = [0, 50, 100, ...others.flatMap(o => [o.x, o.x + o.w / 2, o.x + o.w])], ty = [0, ...others.flatMap(o => [o.y, o.y + o.h / 2, o.y + o.h])];
+  let n, gx = null, gy = null;
+  if (d.size) {
+    let w = q.w + Math.max(dx, dy * ar); const max = Math.min(100 - q.x, (d.H - q.y) * ar);
+    const s = fSnap([q.x + w], tx, tol); if (s) { w += s.d; gx = s.t; }
+    if (w > max || w < 5) { w = Math.max(5, Math.min(max, w)); gx = null; }
+    n = { x: q.x, y: q.y, w, h: w / ar };
+  } else {
+    let x = Math.max(0, Math.min(100 - q.w, q.x + dx)), y = Math.max(0, Math.min(d.H - q.h, q.y + dy));
+    const sx = fSnap([x, x + q.w / 2, x + q.w], tx, tol), sy = fSnap([y, y + q.h / 2, y + q.h], ty, tol);
+    if (sx && x + sx.d >= -0.01 && x + sx.d <= 100 - q.w + 0.01) { x += sx.d; gx = sx.t; }
+    if (sy && y + sy.d >= -0.01 && y + sy.d <= d.H - q.h + 0.01) { y += sy.d; gy = sy.t; }
+    n = { x, y, w: q.w, h: q.h };
+  }
+  d.now = n;
+  // 拖的時候把可以放的範圍整個撐開（虛線框），放開後再收回剛好的高度
+  can.classList.add('moving'); can.style.aspectRatio = `100/${d.H}`;
+  can.querySelectorAll('.cell').forEach(c => { const t = +c.dataset.fk === d.k ? n : fPos(B.imgs[+c.dataset.fk]); c.style.left = t.x + '%'; c.style.top = (t.y / d.H * 100) + '%'; c.style.width = t.w + '%'; c.classList.toggle('sel', +c.dataset.fk === d.k); });
+  can.querySelectorAll('.fguide').forEach(x => x.remove());
+  if (gx !== null) can.insertAdjacentHTML('beforeend', `<div class="fguide" style="left:${gx}%;top:0;bottom:0;width:calc(1px / var(--pvk,1))"></div>`);
+  if (gy !== null) can.insertAdjacentHTML('beforeend', `<div class="fguide" style="top:${gy / d.H * 100}%;left:0;right:0;height:calc(1px / var(--pvk,1))"></div>`);
+}, { passive: false });
+function fDragStop(cancel) {
+  const d = fDrag; fDrag = null; if (!d) return;
+  if (!d.on) { if (!cancel && !fSelIs(d.id, d.j, d.k)) { fSel = { id: d.id, j: d.j, k: d.k }; const can = fCan(d); if (can) can.querySelectorAll('.cell').forEach(c => c.classList.toggle('sel', +c.dataset.fk === d.k)); renderEditor(); } return; }
+  fDragEnd = Date.now();
+  const B = fBlock(d); if (cancel || !B || !B.imgs[d.k]) { renderPreview(); return; }
+  fSet(B.imgs[d.k], d.now.x, d.now.y, d.now.w); changed(true);
+}
+document.addEventListener('pointerup', e => { if (fDrag && e.pointerId === fDrag.pid) fDragStop(false); });
+document.addEventListener('pointercancel', e => { if (fDrag && e.pointerId === fDrag.pid) fDragStop(true); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && fDrag) { fDragStop(true); return; }   // Esc 取消這次拖曳
+  const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!mv || !fSel || fDrag || e.metaKey || e.ctrlKey || e.altKey || !fCan(fSel)) return;
+  if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  const B = fBlock(fSel), im = B && B.imgs[fSel.k]; if (!im) return;
+  e.preventDefault(); const q = fPos(im), st = e.shiftKey ? 3 : 0.5, H = Math.max(fRoom(fSel.id, fSel.j), q.y + q.h);
+  fSet(im, Math.max(0, Math.min(100 - q.w, q.x + mv[0] * st)), Math.max(0, Math.min(H - q.h, q.y + mv[1] * st)), q.w); changed(true);
+});
 $('#pv').addEventListener('click', e => {
+  if (Date.now() - fDragEnd < 300) return;   // 剛拖完照片放開，不要當成點擊跳轉
+  if (e.target.closest('.fcan .cell') && window.innerWidth <= 900) return;   // 手機：點照片是選取，留在預覽才能接著拖
   const tbb = e.target.closest('.pvtry [data-try]'); if (tbb) { tplDone(tbb.dataset.try === '1'); return; }
   const zb = e.target.closest('.pvbar [data-z]');
   if (zb) { try { localStorage.setItem('tplPvZoom', zb.dataset.z); } catch (er) {} renderPreview(); return; }
@@ -2527,6 +2665,7 @@ function sizePreview() {
     const w = sc.clientWidth, k = w / 794;
     sc.style.height = (1123 * k) + 'px';
     const pg = sc.firstElementChild; if (pg) pg.style.transform = `scale(${k})`;
+    sc.style.setProperty('--pvk', k || 1);
   });
 }
 // ===== 即時小預覽（手機上編輯時，下方顯示正在調整的那一頁）=====
@@ -2557,7 +2696,7 @@ function renderDock() {
   $('#dock [data-dt]').textContent = `即時預覽・第 ${k + 1} 頁`;
   // 第一次打開時捲到正在調整的位置；之後保持使用者自己捲的位置
   // 正在調整的地方：加紅色虛線框，一眼看出是哪裡
-  const el = prodIdx >= 0 ? pg.querySelectorAll('.prod')[prodIdx] : part === 'series' ? (pg.querySelector('.series') || pg.querySelector('.body')) : null;
+  const el = prodIdx >= 0 ? pg.querySelectorAll('.prod, .pfree')[prodIdx] : part === 'series' ? (pg.querySelector('.series') || pg.querySelector('.body')) : null;
   if (el) el.classList.add('dockhl');
   if (dock.jump) {
     if (part === 'bottom') body.scrollTop = body.scrollHeight;
@@ -2684,6 +2823,21 @@ function titleStyleCtl(S, path, act, dat, rv, withPos) {
     <label class="f">樣式</label>${seg('style', [['plain', '純文字'], ['band', '色帶'], ['line', '底線']], 'plain')}
     ${S.style && S.style !== 'plain' ? `<label class="f">${S.style === 'band' ? '色帶顏色' : '底線顏色'}</label>${sw('accent')}` : ''}
     ${withPos ? `<label class="f">圖片位置（有圖片時）</label>${seg('imgPos', [['left', '標題左邊'], ['right', '標題右邊'], ['above', '標題上方'], ['sides', '左右兩側'], ['only', '只放圖片']], 'left')}` : ''}</div>`;
+}
+// 自由擺放的控制：選一張照片，用拉桿微調（跟在預覽上拖是同一件事，手機也好操作）
+function freeCtl(p, i, B, j) {
+  const k = fSel && fSel.id === p.id && fSel.j === j && B.imgs[fSel.k] ? fSel.k : -1;
+  let ctl = '';
+  if (k >= 0) {
+    const im = B.imgs[k], q = fPos(im), room = Math.max(fRoom(p.id, j), q.y + q.h), base = `pages.${i}.blocks.${j}.imgs.${k}`;
+    const r = (key, t, min, max, val) => `<label class="f">${t}</label><div class="rng"><input type="range" min="${min}" max="${Math.max(min, r1(max))}" step="0.5" data-path="${base}.${key}" data-rvk="${key}${i}_${j}" value="${r1(val)}" aria-label="${t}"><span data-rv="${key}${i}_${j}" data-unit="%" style="width:62px">${r1(val)}%</span></div>`;
+    ctl = `${r('fw', '大小', 5, Math.max(q.w, Math.min(100, (room - q.y) * imAR(im))), q.w)}${r('fx', '左右位置（往右拉＝往右移）', 0, 100, q.x)}${r('fy', '上下位置（往右拉＝往下移）', 0, room - q.h, q.y)}
+      <div class="falign">${[['l', '靠左'], ['c', '左右置中'], ['r', '靠右']].map(([v, t]) => `<button class="btn sm" data-act="fbAlign" data-i="${i}" data-j="${j}" data-k="${k}" data-v="${v}">${t}</button>`).join('')}${B.imgs.length > 1 ? `<button class="btn sm" data-act="fbTop" data-i="${i}" data-j="${j}" data-k="${k}">疊到最上層</button>` : ''}</div>`;
+  }
+  return `<p class="hint" style="margin:6px 0 0">在預覽上<b>按住照片拖</b>＝移動；<b>拉右下角藍點</b>＝放大縮小。靠近邊緣、中間或別張照片會自動對齊。點選後也可以用鍵盤方向鍵微調。手機：先點一下照片，再拖。</p>
+    <label class="f">要調整哪一張</label><div class="fpick">${B.imgs.map((im, n) => `<button class="${n === k ? 'on' : ''}" data-act="fbSel" data-i="${i}" data-j="${j}" data-k="${n}" style='${css(src(im))}' aria-label="調整第 ${n + 1} 張"></button>`).join('')}</div>${ctl}
+    <div class="falign"><button class="btn sm" data-act="fbTidy" data-i="${i}" data-j="${j}">⊞ 重新排整齊（再自己調）</button></div>
+    ${field('圖片下方說明（選填）', `pages.${i}.blocks.${j}.cap`, B.cap || '', { ph: '例：實際顏色以實品為準' })}`;
 }
 function renderEditor() {
   const ed = $('#ed');
@@ -2976,9 +3130,10 @@ function renderEditor() {
             <label class="cpick" title="文字顏色"><input type="color" data-path="pages.${i}.blocks.${j}.color" value="${cleanColor(B.color || '#222222')}">文字顏色</label></div></div>`;
         const ims = B.imgs || [];
         return `<div class="fblk"><div class="hd"><b>▣ 圖片</b><span>${ims.length} / ${FREE_MAX} 張</span>${tools}</div>
-          <div class="imgs">${ims.map((im, k) => `<div class="thumb" style='${css(src(im))}'>${k ? `<button class="mv" data-act="fbImgLeft" data-i="${i}" data-j="${j}" data-k="${k}" aria-label="往前移">←</button>` : ''}<button data-act="fbImgDel" data-i="${i}" data-j="${j}" data-k="${k}" aria-label="移除圖片">×</button></div>`).join('')}
+          <div class="imgs">${ims.map((im, k) => `<div class="thumb" style='${css(src(im))}'>${k && B.place !== 'free' ? `<button class="mv" data-act="fbImgLeft" data-i="${i}" data-j="${j}" data-k="${k}" aria-label="往前移">←</button>` : ''}<button data-act="fbImgDel" data-i="${i}" data-j="${j}" data-k="${k}" aria-label="移除圖片">×</button></div>`).join('')}
             ${ims.length < FREE_MAX ? `<label class="addimg">＋ 上傳圖片<input type="file" accept="image/*" multiple data-act="fbImg" data-i="${i}" data-j="${j}"></label>` : ''}</div>
-          ${ims.length ? `<label class="f">每排幾張</label>${seg(j, 'cols', [['auto', '自動'], ['1', '1 張'], ['2', '2 張'], ['3', '3 張'], ['4', '4 張']], B.cols || 'auto')}
+          <label class="f">照片怎麼放</label>${seg(j, 'place', [['', '自動排整齊'], ['free', '自由擺放（自己拖位置）']], B.place || '')}
+          ${ims.length && B.place === 'free' ? freeCtl(p, i, B, j) : ims.length ? `<label class="f">每排幾張</label>${seg(j, 'cols', [['auto', '自動'], ['1', '1 張'], ['2', '2 張'], ['3', '3 張'], ['4', '4 張']], B.cols || 'auto')}
           ${ims.length > 1 ? `<label class="chk"><input type="checkbox" data-path="pages.${i}.blocks.${j}.lead" ${B.lead ? 'checked' : ''}>第 1 張放大（自己佔一整排）</label>` : ''}
           <label class="f">圖片高度</label>${seg(j, 'h', [['auto', '照原圖比例'], ['fix', '統一高度']], B.h || 'auto')}
           ${B.h === 'fix' ? `<div class="rng"><input type="range" min="60" max="950" step="10" data-path="pages.${i}.blocks.${j}.hpx" data-rvk="fh${i}_${j}" value="${esc(B.hpx || 260)}" aria-label="圖片高度"><span data-rv="fh${i}_${j}" data-unit="px" style="width:62px">${esc(B.hpx || 260)}px</span></div>
@@ -3796,15 +3951,21 @@ $('#ed').addEventListener('click', e => {
     case 'addSingle': { const np = blankSingle(); P.push(np); setSec('p:' + np.id, true); break; }   // 新增的產品自動展開
     case 'addList': { const np = blankListPage(); P.push(np); setSec('p:' + np.id, true); break; }
     case 'addFree': { const np = blankFreePage(); P.push(np); setSec('p:' + np.id, true); break; }
-    case 'addFlowAfter': { const np = Object.assign(blankFreePage(), { flow: true, blocks: [blankFreeImgs()] }); P.splice(i + 1, 0, np); setSec('p:' + np.id, true); break; }   // 在這個產品後面插一個獨立圖片區
+    case 'addFlowAfter': { const np = Object.assign(blankFreePage(), { flow: true, blocks: [Object.assign(blankFreeImgs(), { place: 'free' })] }); P.splice(i + 1, 0, np); setSec('p:' + np.id, true); break; }   // 在這個產品後面插一個獨立圖片區
     case 'freeFlow': P[i].flow = b.dataset.v === '1'; break;
     // 空白頁的文字區／圖片區
     case 'fbAdd': (P[i].blocks = P[i].blocks || []).push(b.dataset.v === 'imgs' ? blankFreeImgs() : blankFreeText()); break;
     case 'fbUp': swap(P[i].blocks, j, j - 1); break;
     case 'fbDown': swap(P[i].blocks, j, j + 1); break;
     case 'fbDel': { const B = P[i].blocks[j]; if (B && ((B.t === 'text' && (B.text || '').trim()) || (B.t === 'imgs' && B.imgs.length)) && !confirmTwice(b, 'fb' + P[i].id + j)) return; P[i].blocks.splice(j, 1); break; }
-    case 'fbSet': { const B = P[i].blocks[j], k = b.dataset.k, v = b.dataset.v; if (!B) return; B[k] = (k === 'bold' || k === 'box') ? v === '1' : v; break; }
-    case 'fbImgDel': P[i].blocks[j].imgs.splice(+b.dataset.k, 1); break;
+    case 'fbSet': { const B = P[i].blocks[j], k = b.dataset.k, v = b.dataset.v; if (!B) return; B[k] = (k === 'bold' || k === 'box') ? v === '1' : v;
+      if (k === 'place' && v === 'free' && B.imgs.some(im => im.fw === undefined)) fTidy(B);   // 第一次切過去：從現在排好的樣子開始拖
+      break; }
+    case 'fbSel': fSel = { id: P[i].id, j, k: +b.dataset.k }; renderPreview(); renderEditor(); return;   // 只是選取，不算修改
+    case 'fbTidy': fTidy(P[i].blocks[j]); break;
+    case 'fbAlign': { const im = P[i].blocks[j].imgs[+b.dataset.k], q = fPos(im); im.fx = r1(b.dataset.v === 'l' ? 0 : b.dataset.v === 'r' ? 100 - q.w : (100 - q.w) / 2); break; }
+    case 'fbTop': { const L = P[i].blocks[j].imgs, im = L.splice(+b.dataset.k, 1)[0]; L.push(im); fSel = { id: P[i].id, j, k: L.length - 1 }; break; }
+    case 'fbImgDel': fSel = null; P[i].blocks[j].imgs.splice(+b.dataset.k, 1); break;
     case 'fbImgLeft': { const k = +b.dataset.k; swap(P[i].blocks[j].imgs, k, k - 1); break; }
     case 'specMode': {   // 切換「逐列輸入／整段貼上」
       const q = P[i];
