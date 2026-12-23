@@ -92,6 +92,9 @@ h1{font-size:22px;margin:0}
 .shotopts{display:grid;gap:4px;margin:4px 0 8px}
 .shotopt{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:15px;cursor:pointer}
 .shotopt input{width:20px;height:20px;accent-color:var(--accent)}
+.shotpic{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 2px}
+.shotpic button{font:inherit;font-size:15px;font-weight:700;min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);cursor:pointer}
+.shotpic button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
 .shotpre{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px}
 .shotlk{font:inherit;font-size:14px;border:0;background:none;color:var(--accent);text-decoration:underline;cursor:pointer;padding:6px 0;text-align:left}
 .shotacts.one .shotgo{width:100%;justify-content:center}
@@ -821,7 +824,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d&&d.dataset&&d.dat
 const GH='https://api.github.com/repos/swhite891714-creator/tw-traffic/contents/stock/data.json?ref=main';
 // 頁面版本：每次改版都會換這個值。頁面開著時會定期檢查網站上的版本，不一樣就自動重新載入，
 // 這樣手機不會一直停在瀏覽器暫存的舊版畫面
-const PAGE_VER='2026-12-09.3';
+const PAGE_VER='2026-12-23.1';
 async function checkVersion(){
   try{
     const t=await fetch('index.html?v='+Date.now(),{cache:'reload'}).then(r=>r.ok?r.text():'');
@@ -1340,6 +1343,26 @@ $('fClear').onclick=()=>{fBrand='';fType='';statusF='';$('q').value='';showAll=f
 const SHOT_KEYS=[['tr','在途、廠商未出貨（到貨資訊）'],['cs','寄庫（客戶寄放的貨）'],['ln','借出'],['ow','超賣、缺貨客戶']];
 function shotOpt(){let o={};try{o=JSON.parse(localStorage.getItem('shotOpt')||'{}')||{}}catch(_){}return {tr:!!o.tr,cs:!!o.cs,ln:!!o.ln,ow:!!o.ow}}
 function shotOptSave(o){try{localStorage.setItem('shotOpt',JSON.stringify(o))}catch(_){}}
+/* ---------- 存圖帶商品照片 ----------
+   照片在甲骨文主機（有開放跨網站讀取，所以可以畫進畫布再存檔）。小圖用 t/（200px）、大圖用 up/（900px）。
+   一張一張圖做、做完就放掉照片，免得手機記憶體不夠；讀不到的照片留空框，不影響其他商品 */
+const SHOT_PX={s:132,l:300};
+const shotPic=v=>{try{if(v!=null)localStorage.setItem('shotPic',v);const x=localStorage.getItem('shotPic');return SHOT_PX[x]?x:''}catch(_){return shotPic.m=v!=null?v:shotPic.m||''}};
+const shotPicHtml=()=>`<p class="shotsec">② 要不要帶商品圖片</p><div class="shotpic" id="shotPic">${[['','不帶圖'],['s','小圖'],['l','大圖']].map(([k,t])=>`<button type="button" data-spic="${k}" aria-pressed="${shotPic()===k}">${t}</button>`).join('')}</div><p class="shotnote" id="shotPicN"></p>`;
+// L＝目前勾選的商品；寫出幾項有照片、大約會分成幾張
+function shotPicNote(L){const el=$('shotPicN');if(!el)return;const m=shotPic();if(!m||!L.length){el.textContent=m?'勾好商品後，這裡會顯示有幾項有照片':'';return}
+  const n=L.filter(imOK).length,pg=Math.ceil(L.length*(SHOT_PX[m]+28)/8500);
+  el.textContent=(n===L.length?`${fmt(n)} 項都有照片`:n?`${fmt(L.length)} 項裡有 ${fmt(n)} 項有照片，其他會留空框`:'選到的商品都還沒有照片')+(pg>1?`；大約會分成 ${fmt(pg)} 張圖${pg>8?'，會做比較久，建議少選一點或改用小圖':''}`:'')}
+function shotPicTap(e,L){const b=e.target.closest('[data-spic]');if(!b)return false;shotPic(b.dataset.spic);document.querySelectorAll('#shotPic button').forEach(x=>x.setAttribute('aria-pressed',x===b));shotPicNote(L);return true}
+const shotImg=u=>new Promise(ok=>{const im=new Image(),t=setTimeout(()=>{im.src='';ok(null)},12000),end=v=>{clearTimeout(t);ok(v)};im.crossOrigin='anonymous';im.onload=()=>end(im);im.onerror=()=>end(null);im.src=u});
+// 讀這一張圖要用的照片（同時 6 張）；st 記進度和失敗數
+async function shotImgs(L,m,st){const u=[...new Set(L.filter(imOK).map(i=>m==='l'?imSrc(i).replace('/photos/t/','/photos/up/'):imSrc(i)))],o={};let k=0;
+  await Promise.all(Array.from({length:6},async()=>{while(k<u.length){const x=u[k++];o[x]=await shotImg(x)||await shotImg(x);if(!o[x])st.bad++;st.done++;const b=document.querySelector('[data-shotmake],[data-bsmake]');if(b)b.textContent=`讀取照片 ${st.done} / ${st.all}…`}}));
+  return i=>o[m==='l'?imSrc(i).replace('/photos/t/','/photos/up/'):imSrc(i)]}
+function shotDraw(x,im,X,Y,P,C){x.fillStyle='#fff';x.fillRect(X,Y,P,P);x.strokeStyle=C.line;x.lineWidth=2;x.strokeRect(X+1,Y+1,P-2,P-2);
+  if(im){const a=P-10,f=Math.min(a/im.naturalWidth,a/im.naturalHeight),w=im.naturalWidth*f,h=im.naturalHeight*f;x.imageSmoothingQuality='high';x.drawImage(im,X+(P-w)/2,Y+(P-h)/2,w,h)}
+  else{x.fillStyle=C.tile;x.fillRect(X+2,Y+2,P-4,P-4);x.fillStyle=C.mu;x.font='400 22px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';x.textAlign='center';x.fillText('無圖',X+P/2,Y+P/2-12);x.textAlign='left'}}
+const shotBlob=(c,m)=>new Promise((ok,no)=>c.toBlob(b=>{c.width=c.height=0;b?ok(b):no(new Error('blob'))},m?'image/jpeg':'image/png',.9)); // 有照片用 JPG，檔案小、傳 LINE 比較快
 // 存圖選單：①勾要放哪些類別／哪幾項商品（預設全部）②勾要不要放內部資訊
 let shotSel=null;const shotKey=i=>bKey(i)+'|'+(i.model||'')+'|'+(i.color||'');
 function shotGroups(){const L=SHOT?SHOT.list:[],gs=[];L.forEach(i=>{const b=bKey(i),t=hasType(i)?tKey(i):'（未分類）';let g=gs.find(x=>x.b===b&&x.t===t);if(!g){g={b,t,ix:[]};gs.push(g)}g.ix.push(shotKey(i))});return gs}
@@ -1357,7 +1380,7 @@ function showShotOpts(){
   let box=$('shotBox');if(!box){box=document.createElement('div');box.id='shotBox';box.className='shotbox';document.body.appendChild(box)}
   // 換了品牌／搜尋條件才重設勾選；同一個條件下資料自動更新也會保留你勾的
   if(!shotSel||shotSel.label!==SHOT.label){shotSel=new Set();shotSel.label=SHOT.label;SHOT_OPENG.clear();shotQ=''}
-  const o=shotOpt(),n=SHOT.list.length;
+  const o=shotOpt(),n=SHOT.list.length,picked=()=>SHOT.list.filter(i=>shotSel.has(shotKey(i)));
   const paint=()=>{const k=SHOT.list.filter(i=>shotSel.has(shotKey(i))).length;
     box.innerHTML=`<div class="shotin"><div class="shothd"><b>存成圖片</b><button type="button" class="shotx" data-shotx aria-label="關閉">✕</button></div>
     <div class="shotbody">
@@ -1365,16 +1388,17 @@ function showShotOpts(){
       <input type="search" id="spQ" class="shotq" placeholder="搜尋型號、類別" autocomplete="off" value="${esc(shotQ)}">
       <div class="shotpre" id="spAct"></div>
       <div class="shotpick" id="spList">${shotPickHtml()}</div>
-      <p class="shotsec">② 要不要放這些內部資訊<small>商品名稱和「現貨可出」一定會有</small></p>
+      ${shotPicHtml()}
+      <p class="shotsec">③ 要不要放這些內部資訊<small>商品名稱和「現貨可出」一定會有</small></p>
       <div class="shotopts">${SHOT_KEYS.map(([kk,lb])=>`<label class="shotopt"><input type="checkbox" id="so-${kk}" data-so="${kk}"${o[kk]?' checked':''}><span>${lb}</span></label>`).join('')}</div>
       <div class="shotpre"><button type="button" class="shotlk" data-sopre="none">給客戶看：全部不顯示</button><button type="button" class="shotlk" data-sopre="all">內部用：全部顯示</button></div>
       <p class="err" id="shotErr" hidden></p>
     </div>
     <div class="shotacts"><button type="button" class="shotdl" data-shotx>取消</button><button type="button" class="shotgo" data-shotmake${k?'':' disabled'}>製作圖片（${fmt(k)} 項）</button></div></div>`;
-    box.querySelectorAll('[data-ind]').forEach(c=>c.indeterminate=true);paintAct();bindQ()};
+    box.querySelectorAll('[data-ind]').forEach(c=>c.indeterminate=true);paintAct();bindQ();shotPicNote(picked())};
   // 搜尋框打字時只更新清單，不重畫整個視窗（輸入框才不會跳掉）
   const paintAct=()=>{const q=shotQ.trim(),nv=SHOT.list.filter(shotHit).length;box.querySelector('#spAct').innerHTML=q?`<button type="button" class="shotlk" data-sponly>只選搜尋到的 ${fmt(nv)} 項</button><button type="button" class="shotlk" data-spadd>把搜尋到的加進來</button>`:`<button type="button" class="shotlk" data-spall="1">全選</button><button type="button" class="shotlk" data-spall="0">全部不選</button>`};
-  const paintPick=()=>{const k=SHOT.list.filter(i=>shotSel.has(shotKey(i))).length;box.querySelector('#spList').innerHTML=shotPickHtml();box.querySelectorAll('#spList [data-ind]').forEach(c=>c.indeterminate=true);box.querySelector('#spCnt').textContent=k?`已選 ${fmt(k)} / ${fmt(n)} 項`:'還沒選，先搜尋或勾選';const mk=box.querySelector('[data-shotmake]');mk.disabled=!k;mk.textContent=`製作圖片（${fmt(k)} 項）`;paintAct()};
+  const paintPick=()=>{const k=SHOT.list.filter(i=>shotSel.has(shotKey(i))).length;box.querySelector('#spList').innerHTML=shotPickHtml();box.querySelectorAll('#spList [data-ind]').forEach(c=>c.indeterminate=true);box.querySelector('#spCnt').textContent=k?`已選 ${fmt(k)} / ${fmt(n)} 項`:'還沒選，先搜尋或勾選';const mk=box.querySelector('[data-shotmake]');mk.disabled=!k;mk.textContent=`製作圖片（${fmt(k)} 項）`;paintAct();shotPicNote(picked())};
   const bindQ=()=>{const qi=box.querySelector('#spQ');qi.oninput=e=>{shotQ=e.target.value;paintPick()};qi.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)e.target.blur()}};
   const keepOpt=()=>{box.querySelectorAll('[data-so]').forEach(c=>o[c.dataset.so]=c.checked)};
   const repaint=()=>{const sc=box.querySelector('.shotbody'),y=sc?sc.scrollTop:0;keepOpt();paint();const sc2=box.querySelector('.shotbody');if(sc2)sc2.scrollTop=y};
@@ -1386,6 +1410,7 @@ function showShotOpts(){
     if(c.dataset.spi!=null){const x=c.dataset.spi;c.checked?shotSel.add(x):shotSel.delete(x);repaint();return}};
   box.onclick=async e=>{
     if(e.target===box||e.target.closest('[data-shotx]')){box.hidden=true;document.body.classList.remove('noscroll');return}
+    if(shotPicTap(e,picked()))return;
     const sa=e.target.closest('[data-spall]');if(sa){SHOT.list.forEach(i=>sa.dataset.spall==='1'?shotSel.add(shotKey(i)):shotSel.delete(shotKey(i)));repaint();return}
     const so1=e.target.closest('[data-sponly],[data-spadd]');if(so1){if(so1.dataset.sponly!=null)shotSel.clear();SHOT.list.filter(shotHit).forEach(i=>shotSel.add(shotKey(i)));repaint();return}
     const so=e.target.closest('[data-spo]');if(so){const k=so.dataset.spo;SHOT_OPENG.has(k)?SHOT_OPENG.delete(k):SHOT_OPENG.add(k);repaint();return}
@@ -1405,7 +1430,7 @@ async function makeShot(opt){
   const css=getComputedStyle(document.documentElement),cv=n=>css.getPropertyValue(n).trim()||'#333';
   const C={bg:'#ffffff',fg:cv('--fg'),mu:cv('--muted'),line:cv('--line'),ac:cv('--accent'),warn:cv('--warn'),dan:cv('--danger'),soon:cv('--soon')||'#2f6fb0',owe:cv('--owe'),tile:'#f3f5f4'};
   const meas=document.createElement('canvas').getContext('2d');
-  const wrap=(t,font,maxW)=>{meas.font=font;const out=[];let cur='';for(const ch of String(t)){if(meas.measureText(cur+ch).width>maxW&&cur){out.push(cur);cur=ch}else cur+=ch}if(cur)out.push(cur);return out};
+  const wrap=(t,font,maxW)=>{meas.font=font;const out=[];let cur='';for(const ch of String(t)){if(meas.measureText(cur+ch).width>maxW&&cur){const w=/[!-~]/.test(ch)?cur.match(/^(.*\S) ([!-~]{1,18})$/):null;if(w){out.push(w[1]);cur=w[2]+ch}else{out.push(cur);cur=ch===' '?'':ch}}else cur+=ch}if(cur)out.push(cur);return out};
   // 每一列要畫的內容
   const rows=[];let lb=null,lt=null;
   for(const i of L){const k=items.indexOf(i),q=+i.qty||0,oq=om[k]||0,ov=+i.ov||0,t=+i.tq||0,g=t?goQ2(i):0,w=t?twQ(i):0,cq=+i.cq||0,lq=+i.lq||0,base=q-ov-oq;
@@ -1420,16 +1445,16 @@ async function makeShot(opt){
     if(w&&opt.tr)info.push([`廠商未出貨 ${fmt(w)} → ${g?'再':''}到貨後可出 ${fmt(Math.max(0,base+g+w))}`,C.warn]);
     if(cq&&opt.cs){const real=Math.max(0,cq-ov);info.push([`寄庫 ${fmt(cq)}（客戶的）${real>=cq?'・現貨都在':real?`・現貨 ${fmt(real)}、還沒貨 ${fmt(cq-real)}`:'・還沒有現貨'}`,C.mu])}
     if(lq&&opt.ln)info.push([`借出 ${fmt(lq)}`,C.mu]);
-    rows.push({kind:'i',name:nameOf(i),avail:Math.max(0,q-oq),info})}
+    rows.push({kind:'i',it:i,name:nameOf(i),avail:Math.max(0,q-oq),info})}
   // 排版：算每一列高度
-  const FN=`600 34px ${FONT}`,FI=`400 26px ${FONT}`,NW=W-PAD*2-190;
-  rows.forEach(r=>{if(r.kind==='b')r.h=86;else if(r.kind==='t')r.h=58;else{r.nl=wrap(r.name,FN,NW).slice(0,3);r.il=r.info.flatMap(([t,c])=>wrap(t,FI,NW).map(x=>[x,c]));r.h=Math.max(96,28+r.nl.length*44+r.il.length*36+16)}});
+  const FN=`600 34px ${FONT}`,FI=`400 26px ${FONT}`,PM=shotPic(),P=SHOT_PX[PM]||0,TX=P?P+24:0,NW=W-PAD*2-190-TX;
+  rows.forEach(r=>{if(r.kind==='b')r.h=86;else if(r.kind==='t')r.h=58;else{r.nl=wrap(r.name,FN,NW).slice(0,3);r.il=r.info.flatMap(([t,c])=>wrap(t,FI,NW).map(x=>[x,c]));r.nh=Math.max(96,28+r.nl.length*44+r.il.length*36+16);r.h=P?Math.max(r.nh,P+28):r.nh}});
   const HEAD=210,FOOT=90,MAXH=9000,pages=[];let cur=[],h=HEAD;
   for(const r of rows){if(h+r.h+FOOT>MAXH&&cur.some(x=>x.kind==='i')){pages.push(cur);cur=[];h=HEAD}cur.push(r);h+=r.h}
   if(cur.length)pages.push(cur);
   const at=data&&data.at?String(fmtAt(data.at)).replace(/[（(].*?[）)]/g,'').trim():'';
-  const urls=[];
-  for(let pi=0;pi<pages.length;pi++){const pr=pages[pi],H=HEAD+pr.reduce((n,r)=>n+r.h,0)+FOOT;
+  const urls=[],st={done:0,bad:0,all:P?pages.reduce((n,pr)=>n+new Set(pr.filter(r=>r.it&&imOK(r.it)).map(r=>imSrc(r.it))).size,0):0};
+  for(let pi=0;pi<pages.length;pi++){const pr=pages[pi],H=HEAD+pr.reduce((n,r)=>n+r.h,0)+FOOT,pic=P?await shotImgs(pr.filter(r=>r.it).map(r=>r.it),PM,st):null;
     const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
     x.fillStyle=C.bg;x.fillRect(0,0,W,H);x.textBaseline='top';
     // 標題
@@ -1441,15 +1466,16 @@ async function makeShot(opt){
     for(const r of pr){
       if(r.kind==='b'){x.fillStyle=C.tile;x.fillRect(PAD,y+14,W-PAD*2,60);x.fillStyle=C.fg;x.font=`700 36px ${FONT}`;x.fillText(r.text,PAD+18,y+24)}
       else if(r.kind==='t'){x.fillStyle=C.ac;x.font=`700 28px ${FONT}`;x.fillText(r.text,PAD+4,y+18)}
-      else{let yy=y+18;x.fillStyle=C.fg;x.font=FN;r.nl.forEach(l=>{x.fillText(l,PAD+4,yy);yy+=44});
-        x.font=FI;r.il.forEach(([l,c])=>{x.fillStyle=c;x.fillText(l,PAD+4,yy);yy+=36});
-        x.textAlign='right';x.fillStyle=r.avail>0?C.fg:C.mu;x.font=`700 54px ${FONT}`;x.fillText(fmt(r.avail),W-PAD,y+14);x.fillStyle=C.mu;x.font=`400 22px ${FONT}`;x.fillText('現貨可出',W-PAD,y+74);x.textAlign='left';
+      else{const dy=(r.h-r.nh)/2,ny=P?y+(r.h-114)/2:y;if(P)shotDraw(x,pic(r.it),PAD,y+(r.h-P)/2-1,P,C);
+        let yy=y+18+dy;x.fillStyle=C.fg;x.font=FN;r.nl.forEach(l=>{x.fillText(l,PAD+4+TX,yy);yy+=44});
+        x.font=FI;r.il.forEach(([l,c])=>{x.fillStyle=c;x.fillText(l,PAD+4+TX,yy);yy+=36});
+        x.textAlign='right';x.fillStyle=r.avail>0?C.fg:C.mu;x.font=`700 54px ${FONT}`;x.fillText(fmt(r.avail),W-PAD,ny+14);x.fillStyle=C.mu;x.font=`400 22px ${FONT}`;x.fillText('現貨可出',W-PAD,ny+74);x.textAlign='left';
         x.fillStyle=C.line;x.fillRect(PAD,y+r.h-2,W-PAD*2,2)}
       y+=r.h}
     x.fillStyle=C.mu;x.font=`400 22px ${FONT}`;x.fillText('數字僅供參考，以實際出貨為準',PAD,H-58);
-    const blob=await new Promise(res=>c.toBlob(res,'image/png'));urls.push({blob,url:URL.createObjectURL(blob),name:`庫存_${label.replace(/[\\/:*?"<>|「」]/g,'')}${pages.length>1?`_${pi+1}`:''}.png`});
+    const blob=await shotBlob(c,PM);urls.push({blob,url:URL.createObjectURL(blob),name:`庫存_${label.replace(/[\\/:*?"<>|「」]/g,'')}${pages.length>1?`_${pi+1}`:''}.${PM?'jpg':'png'}`});
   }
-  showShot(urls);
+  showShot(urls,null,st.bad);
 }
 /* ---------- 寄庫／缺貨／借出 存成圖片 ----------
    挑客戶（可以展開逐項挑商品），選要不要放業務、現貨狀況；每位客戶一區畫成長圖 */
@@ -1463,6 +1489,7 @@ function showBookShotOpts(){
   if(!bsSel||bsSel.sig!==sig){bsSel=new Set();bsSel.sig=sig;BS_OPENC.clear();bsQ=''}
   const o=bsOpt(),V=BSHOT.view,KEYS=[['rep','所屬業務（客戶名稱旁邊）'],...(V==='cons'?[['real','標出「還沒有現貨」的商品（超賣的）']]:[]),...(V==='owe'?[['tr','叫貨／在途狀況']]:[])];
   // 搜尋：打客戶名稱、業務或商品型號，下面只列符合的客戶（打商品時，客戶裡也只列符合的商品）
+  const picked=()=>BSHOT.cs.flatMap(c=>c.rows.filter(x=>bsSel.has(bsKey(c.name,x))).map(x=>x.it));
   const T2=()=>bsQ.trim()?toks2(bsQ):[];
   const shown=()=>{const T=T2();if(!T.length)return BSHOT.cs.map(c=>({c,rows:c.rows}));
     return BSHOT.cs.map(c=>{if(kwHit([c.name,c.rep],T))return {c,rows:c.rows};const rows=c.rows.filter(x=>kwHit([c.name,c.rep,nameOf(x.it),x.it.brand,x.it.type],T));return rows.length?{c,rows}:null}).filter(Boolean)};
@@ -1473,14 +1500,15 @@ function showBookShotOpts(){
         return `<div class="spg"><div class="spgh"><label><input type="checkbox" data-bsc="${esc(c.name)}"${n2===ks.length?' checked':''}${n2&&n2<ks.length?' data-ind="1"':''}><span>${esc(c.name)}${c.rep?`<small class="bsrep">${esc(c.rep)}</small>`:''}</span><small>${fmt(n2)} / ${fmt(ks.length)} 項・${fmt(tq)} 件</small></label><button type="button" class="shotlk" data-bso="${esc(c.name)}">${op?'收合 ▴':'選商品 ▾'}</button></div>
           ${op?`<div class="spi">${(q?rows:c.rows).map(x=>`<label><input type="checkbox" data-bsi="${esc(bsKey(c.name,x))}"${bsSel.has(bsKey(c.name,x))?' checked':''}><span>${esc(nameOf(x.it))}　<b>${fmt(x.q)}</b></span></label>`).join('')}</div>`:''}</div>`}).join(''):'<p class="shotnote">找不到符合的客戶或商品</p>';
     box.querySelectorAll('#bsList [data-ind]').forEach(c=>c.indeterminate=true);
-    const mk=box.querySelector('[data-bsmake]');mk.disabled=!k;mk.textContent=`製作圖片（${fmt(nc)} 位）`};
+    const mk=box.querySelector('[data-bsmake]');mk.disabled=!k;mk.textContent=`製作圖片（${fmt(nc)} 位）`;shotPicNote(picked())};
   box.innerHTML=`<div class="shotin"><div class="shothd"><b>${esc(BSHOT.name)}存成圖片</b><button type="button" class="shotx" data-shotx aria-label="關閉">✕</button></div>
     <div class="shotbody">
       <p class="shotsec">① 要放哪些客戶<small id="bsCnt"></small></p>
       <input type="search" id="bsQ" class="shotq" placeholder="搜尋客戶、業務或商品" autocomplete="off" value="${esc(bsQ)}">
       <div class="shotpre" id="bsAct"></div>
       <div class="shotpick" id="bsList"></div>
-      <p class="shotsec">② 要不要放這些資訊<small>客戶、商品和${esc(BSHOT.name)}件數一定會有</small></p>
+      ${shotPicHtml()}
+      <p class="shotsec">③ 要不要放這些資訊<small>客戶、商品和${esc(BSHOT.name)}件數一定會有</small></p>
       <div class="shotopts">${KEYS.map(([kk,lb])=>`<label class="shotopt"><input type="checkbox" data-bso2="${kk}"${o[kk]?' checked':''}><span>${lb}</span></label>`).join('')}</div>
       <p class="err" id="shotErr" hidden></p>
     </div>
@@ -1493,6 +1521,7 @@ function showBookShotOpts(){
     if(c.dataset.bsi!=null){c.checked?bsSel.add(c.dataset.bsi):bsSel.delete(c.dataset.bsi);paintList();return}};
   box.onclick=async e=>{
     if(e.target===box||e.target.closest('[data-shotx]')){box.hidden=true;document.body.classList.remove('noscroll');return}
+    if(shotPicTap(e,picked()))return;
     const sa=e.target.closest('[data-bsall]');if(sa){BSHOT.cs.forEach(c=>c.rows.forEach(x=>sa.dataset.bsall==='1'?bsSel.add(bsKey(c.name,x)):bsSel.delete(bsKey(c.name,x))));paintList();return}
     // 只選搜尋到的：先全部不選，再勾搜尋到的（打商品時只勾那些商品）；加進來：保留原本的再加上
     const so1=e.target.closest('[data-bsonly],[data-bsadd]');if(so1){if(so1.dataset.bsonly!=null)bsSel.clear();shown().forEach(({c,rows})=>rows.forEach(x=>bsSel.add(bsKey(c.name,x))));paintList();return}
@@ -1509,22 +1538,22 @@ async function makeBookShot(opt){
   const css=getComputedStyle(document.documentElement),cv=n=>css.getPropertyValue(n).trim()||'#333';
   const C={bg:'#ffffff',fg:cv('--fg'),mu:cv('--muted'),line:cv('--line'),ac:cv('--accent'),warn:cv('--warn'),dan:cv('--danger'),soon:cv('--soon')||'#2f6fb0',owe:cv('--owe'),tile:'#f3f5f4'};
   const meas=document.createElement('canvas').getContext('2d');
-  const wrap=(t,font,maxW)=>{meas.font=font;const out=[];let cur='';for(const ch of String(t)){if(meas.measureText(cur+ch).width>maxW&&cur){out.push(cur);cur=ch}else cur+=ch}if(cur)out.push(cur);return out};
-  const FN=`600 32px ${FONT}`,FS=`400 24px ${FONT}`,NW=W-PAD*2-200;
+  const wrap=(t,font,maxW)=>{meas.font=font;const out=[];let cur='';for(const ch of String(t)){if(meas.measureText(cur+ch).width>maxW&&cur){const w=/[!-~]/.test(ch)?cur.match(/^(.*\S) ([!-~]{1,18})$/):null;if(w){out.push(w[1]);cur=w[2]+ch}else{out.push(cur);cur=ch===' '?'':ch}}else cur+=ch}if(cur)out.push(cur);return out};
+  const FN=`600 32px ${FONT}`,FS=`400 24px ${FONT}`,PM=shotPic(),P=SHOT_PX[PM]||0,TX=P?P+24:0,NW=W-PAD*2-200-TX;
   const rows=[];
   for(const c of cs){const q=c.rows.reduce((a,x)=>a+x.q,0);rows.push({kind:'c',name:c.name,rep:opt.rep?c.rep:'',sum:`${fmt(c.rows.length)} 項・${BSHOT.name} ${fmt(q)} 件`,h:92});
     for(const x of c.rows){const i=x.it,sub=[[groupOf(i),C.mu]];
       if(BSHOT.view==='cons'&&opt.real&&+i.ov>0){const real=Math.max(0,(+i.cq||0)-(+i.ov||0));sub.push([real?`這項寄庫合計只有 ${fmt(real)} 件有現貨`:'這項寄庫還沒有現貨',C.dan])}
       if(BSHOT.view==='owe'&&opt.tr){const g=goQ2(i),w=twQ(i);if(+i.qty>0)sub.push([`現貨 ${fmt(+i.qty)}`,C.ac]);if(g)sub.push([`在途 ${fmt(g)}${teOK(i.te)?`・預計 ${teMD(i.te)} 到`:'・到貨日確認中'}`,C.soon]);if(w)sub.push([`已叫貨，廠商未出貨 ${fmt(w)}`,C.warn]);if(!+i.qty&&!g&&!w)sub.push(['還沒有叫貨',C.dan])}
       const nl=wrap(nameOf(i),FN,NW).slice(0,3),sl=sub.flatMap(([t,cl])=>wrap(t,FS,NW).map(l=>[l,cl]));
-      rows.push({kind:'i',nl,sl,q:x.q,unit:i.unit||'件',h:Math.max(90,24+nl.length*42+sl.length*34+14)})}}
+      const nh=Math.max(90,24+nl.length*42+sl.length*34+14);rows.push({kind:'i',it:i,nl,sl,q:x.q,unit:i.unit||'件',nh,h:P?Math.max(nh,P+28):nh})}}
   const HEAD=210,FOOT=90,MAXH=9000,pages=[];let cur=[],h=HEAD;
   for(const r of rows){if(h+r.h+FOOT>MAXH&&cur.some(x=>x.kind==='i')){pages.push(cur);cur=[];h=HEAD}cur.push(r);h+=r.h}
   if(cur.length)pages.push(cur);
   const at=data&&data.at?String(fmtAt(data.at)).replace(/[（(].*?[）)]/g,'').trim():'';
   const label=cs.length<BSHOT.cs.length?(cs.length<=3?cs.map(c=>c.name).join('、'):`${cs.length} 位客戶`):BSHOT.label;
-  const urls=[];
-  for(let pi=0;pi<pages.length;pi++){const pr=pages[pi],H=HEAD+pr.reduce((n,r)=>n+r.h,0)+FOOT;
+  const urls=[],st={done:0,bad:0,all:P?pages.reduce((n,pr)=>n+new Set(pr.filter(r=>r.it&&imOK(r.it)).map(r=>imSrc(r.it))).size,0):0};
+  for(let pi=0;pi<pages.length;pi++){const pr=pages[pi],H=HEAD+pr.reduce((n,r)=>n+r.h,0)+FOOT,pic=P?await shotImgs(pr.filter(r=>r.it).map(r=>r.it),PM,st):null;
     const cnv=document.createElement('canvas');cnv.width=W;cnv.height=H;const x=cnv.getContext('2d');
     x.fillStyle=C.bg;x.fillRect(0,0,W,H);x.textBaseline='top';
     x.fillStyle=C.fg;x.font=`700 48px ${FONT}`;x.fillText(BSHOT.name+'清單',PAD,44);
@@ -1536,26 +1565,27 @@ async function makeBookShot(opt){
       if(r.kind==='c'){x.fillStyle=C.tile;x.fillRect(PAD,y+14,W-PAD*2,66);x.fillStyle=C.fg;x.font=`700 34px ${FONT}`;x.fillText(r.name,PAD+18,y+28);
         if(r.rep){meas.font=`700 34px ${FONT}`;const w0=meas.measureText(r.name).width;x.fillStyle=C.mu;x.font=`400 24px ${FONT}`;x.fillText(r.rep,PAD+30+w0,y+36)}
         x.textAlign='right';x.fillStyle=C.mu;x.font=`400 24px ${FONT}`;x.fillText(r.sum,W-PAD-16,y+36);x.textAlign='left'}
-      else{let yy=y+16;x.fillStyle=C.fg;x.font=FN;r.nl.forEach(l=>{x.fillText(l,PAD+8,yy);yy+=42});x.font=FS;r.sl.forEach(([l,cl])=>{x.fillStyle=cl;x.fillText(l,PAD+8,yy);yy+=34});
-        x.textAlign='right';x.fillStyle=C.fg;x.font=`700 50px ${FONT}`;x.fillText(fmt(r.q),W-PAD,y+12);x.fillStyle=C.mu;x.font=`400 22px ${FONT}`;x.fillText(r.unit,W-PAD,y+68);x.textAlign='left';
+      else{const dy=(r.h-r.nh)/2,ny=P?y+(r.h-106)/2:y;if(P)shotDraw(x,pic(r.it),PAD,y+(r.h-P)/2-1,P,C);
+        let yy=y+16+dy;x.fillStyle=C.fg;x.font=FN;r.nl.forEach(l=>{x.fillText(l,PAD+8+TX,yy);yy+=42});x.font=FS;r.sl.forEach(([l,cl])=>{x.fillStyle=cl;x.fillText(l,PAD+8+TX,yy);yy+=34});
+        x.textAlign='right';x.fillStyle=C.fg;x.font=`700 50px ${FONT}`;x.fillText(fmt(r.q),W-PAD,ny+12);x.fillStyle=C.mu;x.font=`400 22px ${FONT}`;x.fillText(r.unit,W-PAD,ny+68);x.textAlign='left';
         x.fillStyle=C.line;x.fillRect(PAD,y+r.h-2,W-PAD*2,2)}
       y+=r.h}
     x.fillStyle=C.mu;x.font=`400 22px ${FONT}`;x.fillText('數字僅供參考，以實際出貨為準',PAD,H-58);
-    const blob=await new Promise(res=>cnv.toBlob(res,'image/png'));urls.push({blob,url:URL.createObjectURL(blob),name:`${BSHOT.name}_${label.replace(/[\\/:*?"<>|「」]/g,'')}${pages.length>1?`_${pi+1}`:''}.png`})}
-  showShot(urls,showBookShotOpts);
+    const blob=await shotBlob(cnv,PM);urls.push({blob,url:URL.createObjectURL(blob),name:`${BSHOT.name}_${label.replace(/[\\/:*?"<>|「」]/g,'')}${pages.length>1?`_${pi+1}`:''}.${PM?'jpg':'png'}`})}
+  showShot(urls,showBookShotOpts,st.bad);
 }
 // 圖片做好後：手機支援的話，直接跳出系統選單（iPhone 按「儲存影像」、Android 按「儲存到相簿／下載」）就進相簿
 // 網頁沒辦法不經過這一步就自己寫進相簿，這是手機系統的限制；所以把這一步做成「做完自動跳出」，少按一次
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function showShot(urls,reopen){
+function showShot(urls,reopen,bad){
   let box=$('shotBox');if(!box){box=document.createElement('div');box.id='shotBox';box.className='shotbox';document.body.appendChild(box)}
-  const files=(()=>{try{return urls.map(u=>new File([u.blob],u.name,{type:'image/png'}))}catch(_){return null}})();
+  const files=(()=>{try{return urls.map(u=>new File([u.blob],u.name,{type:u.blob.type}))}catch(_){return null}})();
   const canShare=!!(files&&navigator.canShare&&(()=>{try{return navigator.canShare({files})}catch(_){return false}})());
   // 兩個按鈕：左「傳給別人」（打開分享，選 LINE 等）、右「存到相簿」（iPhone 會打開同一個選單，按「儲存影像」；Android 直接下載進相簿）
   // 一顆按鈕：打開手機的分享選單，自己選要傳 LINE 等，或「儲存影像」存進相簿；手機不支援分享時改成下載
   const tip=canShare?`按下面按鈕，在選單裡選要傳給誰，或選「<b>${isIOS?'儲存影像':'儲存圖片／相簿'}</b>」存進相簿`:'按下面按鈕存到手機；也可以<b>長按圖片</b>選「下載圖片」';
   box.innerHTML=`<div class="shotin"><div class="shothd"><b>圖片做好了${urls.length>1?`（共 ${urls.length} 張）`:''}</b><button type="button" class="shotx" data-shotx aria-label="關閉">✕</button></div>
-    <p class="shotnote shottip">📥 ${tip}</p>
+    <p class="shotnote shottip">📥 ${tip}</p>${bad?`<p class="err">有 ${fmt(bad)} 張照片沒讀到，圖上先留空框。可以按下面「改顯示的內容」再做一次。</p>`:''}
     <div class="shotimgs">${urls.map(u=>`<img src="${u.url}" alt="${esc(u.name)}">`).join('')}</div>
     <button type="button" class="shotlk" data-shotre>‹ 改顯示的內容</button>
     <div class="shotacts one">${canShare?`<button type="button" class="shotgo" data-shotshare>📤 分享／存到相簿${urls.length>1?`（${urls.length} 張）`:''}</button>`:`<a class="shotgo" href="${urls[0].url}" download="${esc(urls[0].name)}" data-shotdl>📥 存到手機${urls.length>1?`（${urls.length} 張）`:''}</a>`}</div></div>`;
